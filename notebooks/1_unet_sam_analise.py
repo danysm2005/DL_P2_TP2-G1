@@ -299,19 +299,7 @@ np.savez(DRIVE / f"unet_test_seed{SEED}.npz", thr=thr, dice=d_te, iou=i_te)
 # ----- PNG + probabilidades do test -----
 prever_particao(model, split["test"], "test", thr)
 
--
--
--
--
--
--
--
--
--
--
--
--
--
+#----------------------
 
 from google.colab import drive
 drive.mount('/content/drive')
@@ -390,16 +378,7 @@ for modelo, ckpt, nome in modelos:
 
 print("✅ feito")
 
--
--
--
--
--
--
--
--
--
--
+#----------------------
 
 # Commented out IPython magic to ensure Python compatibility.
 # %%writefile /content/drive/MyDrive/P2_unet/src/sam_ft_multi.py

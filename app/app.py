@@ -15,7 +15,7 @@ except NameError:                                   # se correres num notebook (
     RAIZ = Path("/content/drive/MyDrive/P2_app")
 sys.path.insert(0, str(RAIZ))
 
-from src.inferencia import (MODELOS, detalhe_modelo, metricas_modelo, modelos_simulados,
+from app.inferencia import (MODELOS, detalhe_modelo, metricas_modelo, modelos_simulados,
                             pre_carregar, predict)
 
 # --------------------------------------------------------------------------- #

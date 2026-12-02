@@ -1,5 +1,3 @@
-sam_prompts.py
-100%
 """SAM / SAM 2 zero-shot com prompts oráculo e com jitter (A3)."""
 import argparse
 import time

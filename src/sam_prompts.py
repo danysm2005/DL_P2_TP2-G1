@@ -104,4 +104,3 @@ if __name__ == "__main__":
     correr(pred, nomes, pasta, a.prompt, a.jitter, n_p, a.seed)
     print("avaliar com: python -m src.avaliar --pred", pasta, "--split", a.split,
           "--part", a.part, "--n-prompts", n_p)
-A apresentar sam_prompts.py.

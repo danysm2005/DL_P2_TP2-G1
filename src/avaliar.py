@@ -39,13 +39,13 @@ def metricas_por_imagem(nomes, pred_dir, root=KVASIR, k=None):
     return pd.DataFrame(linhas)
 
 
-def bootstrap_ic(d, n=1000, seed=0):
+def bootstrap_ic(d, n=2000, seed=0):
     rng = np.random.default_rng(seed)
     boot = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(n)]
     return d.mean(), *np.percentile(boot, [2.5, 97.5])
 
 
-def bootstrap_diff(d_a, d_b, n=1000, seed=0):
+def bootstrap_diff(d_a, d_b, n=2000, seed=0):
     """Diferença emparelhada a-b nas MESMAS imagens (mesmos índices)."""
     rng = np.random.default_rng(seed)
     dif = np.asarray(d_a) - np.asarray(d_b)

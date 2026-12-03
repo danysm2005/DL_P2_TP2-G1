@@ -159,7 +159,6 @@ As condições são avaliadas nas mesmas divisões do Kvasir-SEG.
 | SAM 2 com afinação do descodificador | Caixa e ponto | A3 |
 | Robustez a *jitter* | Caixas perturbadas em 5%, 10% e 20%; cinco repetições por imagem | A3 |
 | Robustez a pontos | Cinco cliques aleatórios dentro do pólipo | A3 |
-| Pipeline automático | U-Net → caixa delimitadora → SAM  (integração da aplicação) | A4 |
 
 ### 6.1. Interpretação dos prompts
 

@@ -138,7 +138,7 @@ def _aplicar_pesos(rede, caminho, decoder_attr):
     ck = torch.load(caminho, map_location="cpu")
     sd = ck.get("state_dict", ck.get("model", ck)) if isinstance(ck, dict) else ck.state_dict()
     alvo = rede if any(k.startswith(decoder_attr + ".") for k in sd) else getattr(rede, decoder_attr)
-    r = alvo.load_state_dict(sd, strict=False)
+    r = alvo.load_state_dict(sd, strict=True)
     print(f"[inferencia]   pesos de {Path(caminho).name}: em falta={len(r.missing_keys)}, inesperadas={len(r.unexpected_keys)}")
 
 

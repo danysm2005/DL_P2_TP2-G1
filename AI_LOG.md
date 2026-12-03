@@ -1,19 +1,12 @@
-# Registos de utilização de Inteligência Artificial — P2, Tema A2
-
----
-
 # AI_LOG.md — Registo de uso de assistente de IA
 
 **Projeto:** P2 — Tema A2: segmentação de pólipos em colonoscopia com modelos fundacionais (Kvasir-SEG)
 **Grupo:** `DL_P2_TP1-G1`
 **Assistente:** Claude (Anthropic)
-**Membro:** (A1 — Eliana)
-
-Este ficheiro documenta os pedidos feitos à IA, o que foi aceite, o que foi corrigido e como cada resultado foi verificado, conforme pedido nos pontos "Com IA" do enunciado. Cada membro regista a sua secção (A2 a A5 no fim).
 
 ---
 
-# A1 — Eliana (Dados, protocolo e integração)
+**Membro:** Eliana Monteiro — **Papel no grupo:** A1
 
 ## PL06 — Divisões treino/validação/teste com 3 seeds
 
@@ -65,6 +58,39 @@ Este ficheiro documenta os pedidos feitos à IA, o que foi aceite, o que foi cor
 
 ---
 
+## Repositório — estrutura no GitHub
+
+**Ponto de partida (protocolo, secção 2.3):** estrutura `README.md`, `AI_LOG.md`, `PROTOCOLO.md`, `configs/`, `data/`, `src/`, `notebooks/`, `runs/`, `app/`, `paper/`, `requirements.txt`.
+
+**Pedido à IA:** ajuda para criar a estrutura no GitHub, a partir de capturas de ecrã do guia, do `.gitignore` e do repositório.
+
+- A IA listou o que faltava, explicou como criar pastas no site do GitHub (o nome do ficheiro com `/` cria a pasta), analisou o `.gitignore` (`data/*` com as exceções `!data/splits_seed*.json` e `!data/resolucoes.csv` funciona como pretendido) e forneceu `requirements.txt` e conteúdo inicial para os ficheiros.
+- **Problemas nas respostas da IA:**
+  1. As primeiras respostas davam comandos de terminal (`mkdir`, `touch`), mas o repositório é gerido só pelo site do GitHub.
+  2. Sobre o `.gitignore`, a IA acrescentou muitas sugestões opcionais (incluindo `git rm --cached`) que não eram precisas e causaram confusão; o `.gitignore` já estava correto.
+  3. Propôs `.gitkeep` para as pastas vazias; foi substituído por um `README.md` com uma linha em `configs/`, `notebooks/` e `paper/`.
+  4. Disse que eram "6 pastas e não 7", mas a lista da aluna tinha 7 entradas (`src/`, `data/`, `configs/`, `runs/`, `notebooks/`, `app/`, `paper/`) e a própria tabela da IA listava 7. Erro de contagem, sem consequência.
+  5. Chegou a sugerir `paper/resultados.csv` e subpastas de `paper/` como obrigatórios para já; ficam para quando houver resultados.
+- **Verificado:** a captura da página principal do repositório foi comparada com a estrutura da secção 2.3: `app`, `configs`, `data`, `notebooks`, `paper`, `src`, `.gitignore`, `AI_LOG.md`, `PROTOCOLO.md`, `README.md` e `requirements.txt` estão presentes. `runs/` não aparece, como esperado (está no `.gitignore`).
+- **Por verificar:** repositório privado com o nome `DL_P2_TP1-G1`; docentes adicionados como colaboradores (Settings → Collaborators).
+
+---
+
+## README do projeto
+
+**Ponto de partida (guia PL06, secção 2.5):** pedir um `README.md` à IA, comparar com a análise do problema e registar o que a IA inventou.
+
+**Pedido à IA:** README para o tema A, com base no PDF do protocolo.
+
+- A IA organizou o README (problema, dados, métodos, avaliação, estrutura, papéis, estado das vias, calendário, referências, licenças). O conteúdo factual (datasets, divisão 80/10/10, métrica, hipóteses, datas) vem do protocolo.
+- **O que a IA acrescentou e não vem do protocolo (a verificar):**
+  1. Os títulos completos das referências (Jha 2020, Bernal 2015, U-Net, SAM, SAM 2, MedSAM, PraNet, Metrics Reloaded), escritos de memória.
+  2. A afirmação de que o SAM e o SAM 2 têm licenças da Meta que devem ser verificadas antes de uso fora do contexto académico.
+  3. A tabela "Estado das vias", com o estado inicial escolhido pela IA.
+- **Por verificar:** títulos e anos das referências nos artigos originais; licenças do SAM e do SAM 2 nos repositórios oficiais; nomes dos elementos e papéis (deixados como `<nome>`).
+
+---
+
 ## Resumo de erros da IA e pendentes (A1)
 
 | # | Onde | Erro / Incidente | Como foi detetado | Correção |
@@ -73,8 +99,10 @@ Este ficheiro documenta os pedidos feitos à IA, o que foi aceite, o que foi cor
 | 2 | README | Passos de execução que referem código inexistente | Revisão do rascunho | Marcados "por implementar"; atualizar à medida que o código existir |
 | 3 | Data augmentation | A IA afirmou que a augmentation se aplicava também ao SAM afinado, o que contradiz os embeddings pré-calculados do protocolo | Releitura do protocolo (papel A4 e plano da semana 8) ao preparar a tarefa | Corrigido: aplica-se só à U-Net; a confirmar com A2 e A4 |
 | 4 | Verificação dos dados | Expectativa de máscaras 0/255 puras não se confirmou (13–16 níveis por JPEG) | Output da célula 2 | Regra única `> 127` registada no `PROTOCOLO.md` e a comunicar a A2, A3 e A5 |
+| 5 | Estrutura do GitHub | Comandos de terminal quando só se usa o site do GitHub; sugestões opcionais no `.gitignore` que confundiram | Ao tentar aplicar os passos | Instruções refeitas para o site do GitHub; `.gitignore` mantido como estava |
+| 6 | Estrutura do GitHub | Contagem errada ("6 pastas" quando eram 7) | Releitura da lista e da tabela da IA | Sem consequência; mantidas as 7 entradas |
+| 7 | README | Títulos das referências escritos de memória; afirmação sobre licenças do SAM não presente no protocolo | Comparação do README com o PDF do protocolo | A confirmar nos artigos e repositórios oficiais |
 
----
 
 *Secção A1 gerada com apoio de IA a partir do histórico desta conversa; os valores numéricos (800/100/100, hashes, resoluções e valores das máscaras) correspondem aos outputs reais obtidos pela aluna no Google Colab.*
 

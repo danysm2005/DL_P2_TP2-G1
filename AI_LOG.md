@@ -21,7 +21,7 @@
   - seed 2: 800/100/100, sha256 `8e54099dd6ab…`
   - seed 3: 800/100/100, sha256 `52feb9d9f8c5…`
 - **Verificado:** a célula foi corrida **duas vezes** e os três hashes foram idênticos nas duas execuções (divisão reprodutível); os `assert` de 1000 imagens, nomes iguais entre imagens e máscaras e ausência de sobreposição treino/validação/teste passaram sem erro.
-- os conjuntos de teste das 3 seeds são diferentes entre si; os hashes copiados para o `PROTOCOLO.md` com o output do Colab, já que foram transcritos a partir de uma captura de ecrã. A verificação dos dados (antes pendente) está feita, na secção seguinte.
+- os conjuntos de teste das 3 seeds são diferentes entre si; os hashes copiados para o `PROTOCOLO.md` com o output do Colab, foram transcritos a partir de uma captura de ecrã. A verificação dos dados (antes pendente) está feita, na secção seguinte.
 - Ficheiros: `splits_seed1.json`, `splits_seed2.json`, `splits_seed3.json` (em `MyDrive/P2 - APA/splits`; a seguir para `data/` no repositório), função `criar_splits` (a passar de célula do Colab para `src/dados.py`).
 
 ---
@@ -221,7 +221,7 @@
 - **Pedido:** apoiar a revisão do notebook e da implementação de SAM 1/SAM 2, incluindo a afinação do SAM 2.
 - **Proposta da IA:** rever a classe `SAM2` fornecida e propor alterações em `sam_ft_multi.py`, incluindo cálculo do hash da divisão a partir do ficheiro, verificação do congelamento dos módulos fora do descodificador, suporte para `--jitter` e `--n-prompts`, cache opcional das features e registo do ganho face ao zero-shot.
 - **O que estava errado ou em falta:** a versão proposta não foi executada pela IA com os dados e pesos do projeto; recorria a atributos privados do predictor do SAM 2 (`_features`, `_orig_hw`, `_transforms`), pelo que a compatibilidade dependia da versão de `sam2`; o notebook considerado tinha apenas split 1 e seed 1, não cobrindo todas as repetições previstas. A origem da classe `SAM2` inicialmente fornecida deve ser atribuída a quem a escreveu.
-- **Como verificou:** o treino foi executado até ao fim, se o `info.yaml` foi gerado e se as previsões foram avaliadas com `avaliar.py`. Não há evidência suficiente no registo para assinalar estas verificações como concluídas.
+- **Como verificou:** o treino foi executado até ao fim, as previsões foram avaliadas com `avaliar.py`. Não há evidência suficiente no registo para assinalar estas verificações como concluídas.
 
 ### L7 — Descarregamento dos pesos do SAM 2
 - **Pedido:** encontrar uma forma alternativa de descarregar os pesos quando o servidor da Meta apresentava um erro de certificado.

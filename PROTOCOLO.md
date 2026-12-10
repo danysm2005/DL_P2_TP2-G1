@@ -362,15 +362,7 @@ Subgrupos definidos em `src/avaliar.py`: pólipos pequenos (área $< 2\%$ da ima
 
 Medido em `tempos.json`: SAM 1 (`vit_b`), caixa e ponto, $0.87$ s/imagem; U-Net, $0.0956$ s/imagem. SAM 2 e variantes *fine-tuned*: não registado.
 
-
-## 13. Registo de Alterações
-
-| Data | Alteração | Motivo | Responsável |
-|---|---|---|---|
-| | | | |
-
 ---
-
 
 ## Referências dos conjuntos de dados
 

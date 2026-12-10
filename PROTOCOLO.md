@@ -357,7 +357,19 @@ Subgrupos definidos em `src/avaliar.py`: pólipos pequenos (área $< 2\%$ da ima
 
 ### 12.6. Tempo de inferência
 
-Medido em `tempos.json`: SAM 1 (`vit_b`), caixa e ponto, $0.87$ s/imagem; U-Net, $0.0956$ s/imagem. SAM 2 e variantes *fine-tuned*: não registado.
+Os tempos de inferência foram medidos em `tempos.json`. A U-Net apresentou o menor tempo médio, com **0.0759 s/imagem**. O SAM 2 apresentou tempos entre **0.1752 e 0.1889 s/imagem**, enquanto o SAM 1 apresentou tempos entre **0.3847 e 0.4032 s/imagem**. Estes valores incluem as variantes *zero-shot* (ZS) e *fine-tuned* (FT), tanto com prompts de caixa como de ponto.
+
+| Modelo | Tempo (s/imagem) |
+|---|---:|
+| U-Net | 0.0759 |
+| SAM 2 ZS (Caixa) | 0.1752 |
+| SAM 2 FT (Caixa) | 0.1754 |
+| SAM 2 ZS (Ponto) | 0.1790 |
+| SAM 2 FT (Ponto) | 0.1889 |
+| SAM 1 ZS (Caixa) | 0.3847 |
+| SAM 1 ZS (Ponto) | 0.3923 |
+| SAM 1 FT (Caixa) | 0.3973 |
+| SAM 1 FT (Ponto) | 0.4032 |
 
 ---
 

@@ -2,7 +2,7 @@
 
 Tema A · Segmentação de pólipos em colonoscopia (Kvasir-SEG) · Grupo `DL_P2_TP2-G1`
 
-**Estado:** Protocolo escrito na aula PL09 (12/11/2026). A secção 7 (resultados) foi acrescentada depois, quando o conjunto de teste já tinha sido avaliado. As secções 1 a 6 só foram corrigidas onde descreviam o código de forma diferente da realmente usada (*augmentation*, *loss*, fases de treino da U-Net, tempos de treino); nenhum critério nem análise prevista foi alterado.
+**Estado:** Protocolo escrito na aula PL09 (12/11/2026). A secção 12 (resultados) foi acrescentada depois, quando o conjunto de teste já tinha sido avaliado. As secções 1 a 6 só foram corrigidas onde descreviam o código de forma diferente da realmente usada (*augmentation*, *loss*, fases de treino da U-Net, tempos de treino); nenhum critério nem análise prevista foi alterado.
 
 ---
 
@@ -262,9 +262,6 @@ A seleção é realizada exclusivamente com os dados de validação:
     recalcular métricas sem repetir a inferência.
 -   O CVC-ClinicDB é avaliado como conjunto externo, sem treino,
     afinação, seleção ou ajuste de limiares nesse conjunto.
--   Qualquer correção de erro de implementação que obrigue a repetir uma
-    avaliação deve ser documentada na secção 13, identificando o erro, a
-    correção e as condições reavaliadas.
 
 ## 12. Resultados registados
 

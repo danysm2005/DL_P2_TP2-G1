@@ -132,16 +132,24 @@ Os prompts de caixa e de ponto vêm da máscara real (oráculo): são um limite 
 | Aplicação Gradio | ✅ criado |
 | Teste externo (CVC-ClinicDB) | ✅ criado |
 
-## 9. Calendário
+## 9. Tabela CRediT
 
-| Entrega | Data |
-|---|---|
-| P2-D1 — Proposta do Projeto | 28/10 |
-| P2-D2 — Seminário I (tema A2) | 17/11 |
-| P2-D3 — Protótipo (tag `v1-D3`) | 02/12 |
-| P2-D4 — Resultados e Discussão| 16/12 |
-| Relatório, repositório e `AI_LOG.md` (tag `v2-final`) | 04/01 |
-| P2-D5 — apresentação / defesa individual | 05/01 e 07/01 |
+| Contributo CRediT | Eliana Monteiro | Sara Costa | José Peixoto | Daniel Moreira |
+|---|:---:|:---:|:---:|:---:|
+| Conceptualization | ✓ | ✓ | ✓ | ✓ |
+| Methodology | ✓ | ✓ | ✓ | ✓ |
+| Software |  | ✓ | ✓ | ✓ |
+| Validation | ✓ | ✓ | ✓ | ✓ |
+| Formal Analysis |  |  |  | ✓ |
+| Investigation | ✓ | ✓ | ✓ | ✓ |
+| Resources | ✓ | ✓ | ✓ | ✓ |
+| Data Curation | ✓ | ✓ | ✓ | ✓ |
+| Writing – Original Draft | ✓ | ✓ | ✓ | ✓ |
+| Writing – Review & Editing | ✓ | ✓ | ✓ | ✓ |
+| Visualization | ✓ | ✓ | ✓ | ✓ |
+| Supervision | ✓ | ✓ | ✓ | ✓ |
+| Project Administration | ✓ | ✓ |  |  |
+| Funding Acquisition |  |  |  |  |
 
 ## 10. Referências
 

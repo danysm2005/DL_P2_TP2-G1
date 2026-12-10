@@ -61,7 +61,7 @@ DL_P2_TP2-G1/
   notebooks/       # 1_unet_sam_analise.py, 2_jitter.py, 3_cvc.py (exportados do Colab)
   runs/            # logs, checkpoints e máscaras previstas; fora do git
   app/             # app.py (interface Gradio: imagem + clique/caixa -> máscara + área), inferencia.py
-  paper/           # resultados.csv, figuras/ e tabelas/ com os reultados finais
+  paper/           # resultados.csv, figuras/ e tabelas/ com os resultados finais
   requirements.txt
 ```
 
@@ -104,7 +104,7 @@ O código foi corrido no Google Colab (GPU T4), com os dados e os resultados num
 | SAM 2 zero-shot (ponto) | 0.7466 ± 0.0411 | 0.7361 |
 | SAM 1 zero-shot (ponto) | 0.5288 ± 0.0409 | 0.4467 |
 
-Os prompts de caixa e de ponto vêm da máscara real (oráculo): são um limite superior. Intervalos de confiança, diferenças emparelhadas, jitter, subgrupos e piores casos estão na secção 13 do [`PROTOCOLO.md`](PROTOCOLO.md).
+Os prompts de caixa e de ponto vêm da máscara real (oráculo): são um limite superior. Intervalos de confiança, diferenças emparelhadas, jitter, subgrupos e piores casos estão na secção 12 do [`PROTOCOLO.md`](PROTOCOLO.md).
 
 ## 7. Papéis no grupo
 

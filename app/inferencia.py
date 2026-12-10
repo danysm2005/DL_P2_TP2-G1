@@ -5,6 +5,7 @@ Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
   prompt  : {"ponto": (x, y)} | {"caixa": (x0, y0, x1, y1)} | {"auto": True}
   modelo  : um dos valores de MODELOS
 """
+import json
 import os
 import re
 
@@ -17,6 +18,7 @@ BASE = Path(os.environ.get("P2_BASE", "/content/drive/MyDrive/P2_unet"))
 LOCAIS_BASE = [BASE, Path("/content")]
 DIR_AFINADOS = BASE / "runs_SAMfine"
 IMG_UNET = (352, 352)
+EXTS_IMG = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 
 MODELOS = ["U-Net", "SAM", "SAM afinado", "SAM 2", "SAM 2 afinado"]
 _CHAVES = {
@@ -37,6 +39,146 @@ def modelos_simulados():
 def detalhe_modelo(modelo):
     chave = _CHAVES.get(modelo, "")
     return _detalhes.get(chave, "")
+
+
+# --------------------------------------------------------------------------- #
+# Imagens do conjunto de TESTE (impede uso acidental de imagens de treino)
+# --------------------------------------------------------------------------- #
+def _eh_treino_ou_val(caminho):
+    partes = [p.lower() for p in Path(caminho).parts]
+    return any(re.search(r"train|treino|\bval\b|valid", p) for p in partes)
+
+
+def _achar_mascara(img_path, pastas_mascaras):
+    stem = img_path.stem
+    candidatas = []
+    pai = img_path.parent
+    for nome_m in ("masks", "mask", "Ground Truth", "ground_truth", "gt", "mascaras"):
+        candidatas.append(pai.parent / nome_m)
+        candidatas.append(pai / nome_m)
+    candidatas.extend(pastas_mascaras)
+
+    for pasta in candidatas:
+        if not pasta.exists():
+            continue
+        for ext in (img_path.suffix, ".png", ".jpg", ".jpeg", ".tif", ".bmp"):
+            p = pasta / f"{stem}{ext}"
+            if p.exists() and p != img_path:
+                return p
+    return None
+
+
+def _ler_ids_ficheiro_teste(caminho):
+    suf = caminho.suffix.lower()
+    if suf == ".json":
+        try:
+            dados = json.loads(caminho.read_text(encoding="utf-8", errors="ignore"))
+            if isinstance(dados, dict):
+                for k, v in dados.items():
+                    if "test" in k.lower() and isinstance(v, list):
+                        return [Path(str(x)).stem for x in v]
+            elif isinstance(dados, list):
+                return [Path(str(x)).stem for x in dados]
+        except Exception:
+            return []
+    elif suf == ".csv":
+        try:
+            import pandas as pd
+            df = pd.read_csv(caminho, sep=None, engine="python")
+            if "split" in [c.lower() for c in df.columns]:
+                col_s = [c for c in df.columns if c.lower() == "split"][0]
+                df = df[df[col_s].astype(str).str.lower().str.contains("test")]
+            for c in df.columns:
+                if any(k in c.lower() for k in ("id", "img", "image", "file", "nome", "path")):
+                    return [Path(str(x)).stem for x in df[c].dropna().tolist()]
+        except Exception:
+            return []
+    else:
+        linhas = [l.strip() for l in caminho.read_text(encoding="utf-8", errors="ignore").splitlines() if l.strip()]
+        return [Path(l.split(",")[0].strip()).stem for l in linhas if not l.lower().startswith(("id", "image", "file"))]
+    return []
+
+
+def listar_imagens_teste():
+    """Devolve dict {etiqueta: (caminho_img, caminho_gt_ou_None)} apenas do conjunto de TESTE.
+
+    Procura automaticamente em P2_TEST_DIR, ficheiros *test*.txt/csv/json ou pastas *test* / CVC*.
+    """
+    if "teste" in _estado:
+        return _estado["teste"]
+
+    pares = {}
+    pastas_mascaras = [p for p in BASE.rglob("*") if p.is_dir() and re.search(r"mask|ground.?truth|\bgt\b", p.name.lower())]
+
+    def _registar(origem, img_p):
+        if not img_p.is_file() or img_p.suffix.lower() not in EXTS_IMG:
+            return
+        if _eh_treino_ou_val(img_p):
+            return
+        if re.search(r"mask|ground.?truth", img_p.parent.name.lower()):
+            return
+        etiqueta = f"[{origem}] {img_p.name}"
+        if etiqueta not in pares:
+            pares[etiqueta] = (img_p, _achar_mascara(img_p, pastas_mascaras))
+
+    # 1. Pasta explícita definida pelo utilizador (P2_TEST_DIR)
+    if os.environ.get("P2_TEST_DIR"):
+        d = Path(os.environ["P2_TEST_DIR"])
+        if d.exists():
+            for p in sorted(d.rglob("*")):
+                _registar("Teste", p)
+
+    # 2. Ficheiros de lista de split de teste (*test*.txt / .csv / .json)
+    if not pares and BASE.exists():
+        todas_imgs = {}
+        for p in BASE.rglob("*"):
+            if p.is_file() and p.suffix.lower() in EXTS_IMG and not re.search(r"mask|ground.?truth", p.parent.name.lower()):
+                todas_imgs.setdefault(p.stem, p)
+
+        for padrao in ("*test*.txt", "*test*.csv", "*test*.json", "*/*test*.txt", "*/*test*.csv", "*/*test*.json", "splits*.json"):
+            for f in sorted(BASE.glob(padrao)):
+                if "resultados" in str(f).lower() or "tabela" in f.name.lower():
+                    continue
+                ids = _ler_ids_ficheiro_teste(f)
+                for stem in ids:
+                    if stem in todas_imgs:
+                        _registar(f.stem, todas_imgs[stem])
+                if pares:
+                    break
+            if pares:
+                break
+
+    # 3. Pastas explicitamente de teste ou teste externo (ex.: test/, teste/, CVC-ClinicDB/)
+    if not pares and BASE.exists():
+        for d in sorted(BASE.rglob("*")):
+            if not d.is_dir() or _eh_treino_ou_val(d):
+                continue
+            nome_l = d.name.lower()
+            if re.search(r"\btest\b|\bteste\b|test_images|cvc", nome_l) and not re.search(r"mask|ground.?truth", nome_l):
+                for p in sorted(d.rglob("*")):
+                    _registar(d.name, p)
+
+    pares = dict(sorted(pares.items()))
+    _estado["teste"] = pares
+    if pares:
+        com_gt = sum(1 for _, m in pares.values() if m is not None)
+        print(f"[inferencia] imagens de TESTE carregadas: {len(pares)} ({com_gt} com máscara real)")
+    else:
+        print(f"[inferencia] AVISO: nenhuma pasta/lista de TESTE encontrada em {BASE}. "
+              "Defina P2_TEST_DIR com a pasta das imagens de teste.")
+    return pares
+
+
+def carregar_imagem_teste(etiqueta):
+    """Devolve (img_rgb_uint8, mask_uint8_ou_None) para a etiqueta escolhida."""
+    from PIL import Image
+    pares = listar_imagens_teste()
+    if etiqueta not in pares:
+        return None, None
+    img_p, gt_p = pares[etiqueta]
+    img = np.array(Image.open(img_p).convert("RGB"))
+    gt = np.array(Image.open(gt_p).convert("L")) if gt_p and gt_p.exists() else None
+    return img, gt
 
 
 # --------------------------------------------------------------------------- #
@@ -138,8 +280,8 @@ def _aplicar_pesos(rede, caminho, decoder_attr):
     ck = torch.load(caminho, map_location="cpu")
     sd = ck.get("state_dict", ck.get("model", ck)) if isinstance(ck, dict) else ck.state_dict()
     alvo = rede if any(k.startswith(decoder_attr + ".") for k in sd) else getattr(rede, decoder_attr)
-    r = alvo.load_state_dict(sd, strict=True)
-    print(f"[inferencia]   pesos de {Path(caminho).name}: em falta={len(r.missing_keys)}, inesperadas={len(r.unexpected_keys)}")
+    alvo.load_state_dict(sd, strict=True)
+    print(f"[inferencia]   pesos de {Path(caminho).name} carregados (strict=True)")
 
 
 def _carregar_sam(afinado, tipo=None):
@@ -219,6 +361,7 @@ def pre_carregar():
     for k in _CARREGADORES:
         _get(k)
     _ler_ranking(diagnostico=True)
+    listar_imagens_teste()
 
 
 # --------------------------------------------------------------------------- #
@@ -280,7 +423,7 @@ def predict(img, prompt, modelo):
 
 
 # --------------------------------------------------------------------------- #
-# mDice / mIoU de cada modelo no conjunto de TESTE
+# mDice / mIoU / Erro Rel. Área de cada modelo no conjunto de TESTE
 # --------------------------------------------------------------------------- #
 def _ler_ranking(diagnostico=False):
     if "df" not in _estado:
@@ -336,6 +479,7 @@ def _linha_casa(txt, modelo, prompt):
 
 
 def metricas_modelo(modelo, prompt=None):
+    """Devolve (mDice, mIoU, erro_rel_area_pct) no conjunto de teste."""
     try:
         df = _ler_ranking()
         if df is not None:
@@ -343,8 +487,10 @@ def metricas_modelo(modelo, prompt=None):
             txt = df.apply(lambda r: " ".join(str(v).lower() for v in r.values if isinstance(v, str)), axis=1)
             sel = df[[_linha_casa(t, modelo, tp) for t in txt]]
             cd, ci = _coluna(df, "dice"), _coluna(df, "iou")
+            ca = _coluna(df, "área") or _coluna(df, "area")
             if not sel.empty and cd is not None and ci is not None:
-                return float(_num(sel[cd]).mean()), float(_num(sel[ci]).mean())
+                ea = float(_num(sel[ca]).mean()) if ca is not None else None
+                return float(_num(sel[cd]).mean()), float(_num(sel[ci]).mean()), ea
 
         if modelo == "U-Net":
             s = _estado.get("seed_unet") or _escolher_seed_unet()
@@ -352,11 +498,11 @@ def metricas_modelo(modelo, prompt=None):
             if f.exists():
                 z = np.load(f)
                 if "dice" in z.files and "iou" in z.files:
-                    return float(np.mean(z["dice"])), float(np.mean(z["iou"]))
-        return None, None
+                    return float(np.mean(z["dice"])), float(np.mean(z["iou"])), None
+        return None, None, None
     except Exception as e:
         print(f"[inferencia] métricas de '{modelo}' não calculadas ({type(e).__name__}: {e})")
-        return None, None
+        return None, None, None
 
 
 # --------------------------------------------------------------------------- #

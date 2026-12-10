@@ -297,7 +297,7 @@ Diferenças emparelhadas contra a U-Net (*bootstrap*, IC 95% da diferença):
 
 ### 12.2. Generalização externa — CVC-ClinicDB ($612$ imagens)
 
-Avaliação sem qualquer afinação no CVC-ClinicDB. Os modelos treinados (U-Net e SAM/SAM 2 FT) usam os pesos de cada uma das $3$ *seeds*; a U-Net usa o limiar escolhido na validação de cada *seed* ($0.3$, $0.7$ e $0.5$). Os modelos *zero-shot* têm uma única corrida (sem treino), por isso o desvio é $0.0000$. Δ mDice = mDice no CVC − mDice no Kvasir-SEG (secção 7.1). A primeira execução do CVC tinha dois erros de código (os pesos *fine-tuned* do SAM 2 não eram carregados corretamente e a U-Net usava limiar fixo $0.5$ em vez do limiar da validação); foi repetida com o código corrigido, sem alterar modelos, hiperparâmetros nem critérios. Os valores abaixo são os da execução corrigida.
+Avaliação sem qualquer afinação no CVC-ClinicDB. Os modelos treinados (U-Net e SAM/SAM 2 FT) usam os pesos de cada uma das $3$ *seeds*; a U-Net usa o limiar escolhido na validação de cada *seed* ($0.3$, $0.7$ e $0.5$). Os modelos *zero-shot* têm uma única corrida (sem treino), por isso o desvio é $0.0000$. Δ mDice = mDice no CVC − mDice no Kvasir-SEG (secção 12.1). A primeira execução do CVC tinha dois erros de código (os pesos *fine-tuned* do SAM 2 não eram carregados corretamente e a U-Net usava limiar fixo $0.5$ em vez do limiar da validação); foi repetida com o código corrigido, sem alterar modelos, hiperparâmetros nem critérios. Os valores abaixo são os da execução corrigida.
 
 | Modelo | CVC mDice (Média ± DP) | CVC mIoU (Média ± DP) | Erro Rel. Área (%) | Falhas Dice<0.5 (%) | Δ mDice (CVC − Kvasir) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -340,7 +340,7 @@ O critério (secção 1) exige $\Delta\text{mDice} \ge +0.0200$ face à U-Net, c
 * **$\Delta\text{mDice}$ no Kvasir-SEG:** cumprido por SAM 2 FT (Caixa) ($+0.0377$) e SAM 1 FT (Caixa) ($+0.0236$). SAM 2 FT (Ponto) tem IC acima de zero mas $+0.0179$, abaixo do limiar de $+0.0200$. SAM 1 FT (Ponto) não difere da U-Net.
 * ***Jitter*:** com $5\%$ e $10\%$ de *jitter*, SAM 1 FT e SAM 2 FT (Caixa) continuam acima da U-Net ($0.8995$); com $20\%$ ficam abaixo ($0.8680$ e $0.8839$).
 * **CVC-ClinicDB:** SAM 2 FT (Caixa) ($0.9244$) e SAM 1 FT (Caixa) ($0.9103$) ficam acima da U-Net ($0.8361$). A diferença entre SAM 2 FT (Caixa) e SAM 2 ZS (Caixa) no CVC é de $0.0033$, e o ZS tem uma só corrida, pelo que não foi testada.
-* **Nota sobre os *prompts*:** a caixa e o ponto central são derivados da máscara real (oráculo) e constituem um limite superior; os cenários realistas são o *jitter* (secção 7.3) e o *pipeline* automático U-Net → caixa → SAM, que **não** foi avaliado neste protocolo.
+* **Nota sobre os *prompts*:** a caixa e o ponto central são derivados da máscara real (oráculo) e constituem um limite superior; os cenários realistas são o *jitter* (secção 12.3) e o *pipeline* automático U-Net → caixa → SAM, que **não** foi avaliado neste protocolo.
 
 ### 12.5. Subgrupos clínicos (Kvasir-SEG, teste, $3$ *seeds*)
 

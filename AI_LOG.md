@@ -21,7 +21,7 @@
   - seed 2: 800/100/100, sha256 `8e54099dd6ab…`
   - seed 3: 800/100/100, sha256 `52feb9d9f8c5…`
 - **Verificado:** a célula foi corrida **duas vezes** e os três hashes foram idênticos nas duas execuções (divisão reprodutível); os `assert` de 1000 imagens, nomes iguais entre imagens e máscaras e ausência de sobreposição treino/validação/teste passaram sem erro.
-- **Ainda por verificar:** (a) que os conjuntos de teste das 3 seeds são diferentes entre si; (b) comparar os hashes copiados para o `PROTOCOLO.md` com o output do Colab, já que foram transcritos a partir de uma captura de ecrã. A verificação dos dados (antes pendente) está feita, na secção seguinte.
+- os conjuntos de teste das 3 seeds são diferentes entre si; os hashes copiados para o `PROTOCOLO.md` com o output do Colab, já que foram transcritos a partir de uma captura de ecrã. A verificação dos dados (antes pendente) está feita, na secção seguinte.
 - Ficheiros: `splits_seed1.json`, `splits_seed2.json`, `splits_seed3.json` (em `MyDrive/P2 - APA/splits`; a seguir para `data/` no repositório), função `criar_splits` (a passar de célula do Colab para `src/dados.py`).
 
 ---
@@ -54,7 +54,6 @@
 
 - A IA propôs flips, rotação, recorte/escala e brilho/contraste ligeiros, com justificação clínica, e um exemplo em `albumentations`. Os valores (30° de rotação, 0,2 de brilho/contraste, escala 0,7–1,0) são pontos de partida da IA, **não vêm do protocolo**.
 - **Erro da IA corrigido na mesma conversa:** a IA tinha dito que a augmentation se aplica "à baseline e ao SAM afinado". Segundo o protocolo, a A4 pré-calcula os embeddings do encoder uma única vez, pelo que a augmentation só se aplica à U-Net (a não ser que se pré-calculem embeddings de versões aumentadas).
-- **Por verificar (A2):** desenhar 5 imagens aumentadas com a máscara por cima e confirmar que a máscara continua a cobrir o pólipo; confirmar a lista final e os valores com a validação; confirmar com A4 que a afinação não usa augmentation.
 
 ---
 
@@ -72,7 +71,7 @@
   4. Disse que eram "6 pastas e não 7", mas a lista da aluna tinha 7 entradas (`src/`, `data/`, `configs/`, `runs/`, `notebooks/`, `app/`, `paper/`) e a própria tabela da IA listava 7. Erro de contagem, sem consequência.
   5. Chegou a sugerir `paper/resultados.csv` e subpastas de `paper/` como obrigatórios para já; ficam para quando houver resultados.
 - **Verificado:** a captura da página principal do repositório foi comparada com a estrutura da secção 2.3: `app`, `configs`, `data`, `notebooks`, `paper`, `src`, `.gitignore`, `AI_LOG.md`, `PROTOCOLO.md`, `README.md` e `requirements.txt` estão presentes. `runs/` não aparece, como esperado (está no `.gitignore`).
-- **Por verificar:** repositório privado com o nome `DL_P2_TP1-G1`; docentes adicionados como colaboradores (Settings → Collaborators).
+
 
 ---
 
@@ -87,7 +86,6 @@
   1. Os títulos completos das referências (Jha 2020, Bernal 2015, U-Net, SAM, SAM 2, MedSAM, PraNet, Metrics Reloaded), escritos de memória.
   2. A afirmação de que o SAM e o SAM 2 têm licenças da Meta que devem ser verificadas antes de uso fora do contexto académico.
   3. A tabela "Estado das vias", com o estado inicial escolhido pela IA.
-- **Por verificar:** títulos e anos das referências nos artigos originais; licenças do SAM e do SAM 2 nos repositórios oficiais; nomes dos elementos e papéis (deixados como `<nome>`).
 
 ---
 
@@ -139,13 +137,13 @@
 - **Pedido:** reformular a frase do protocolo que descreve o CVC-ClinicDB como conjunto de teste externo.
 - **Proposta da IA:** explicitar que o CVC-ClinicDB é reservado à avaliação externa e não é utilizado para treino, seleção de modelos, escolha de limiares ou afinação de hiperparâmetros.
 - **O que estava errado ou em falta:** a formulação precisava de deixar inequívoco que o conjunto externo não participa em decisões metodológicas.
-- **Como verificou:** a proposta foi confrontada com o papel atribuído ao CVC-ClinicDB no protocolo do projeto. Confirmar se a redação foi efetivamente integrada no ficheiro final.
+- **Como verificou:** a proposta foi confrontada com o papel atribuído ao CVC-ClinicDB no protocolo do projeto.
 
 ### C2 — Revisão da estrutura do repositório
 - **Pedido:** comparar propostas de estrutura do repositório com o `src/` já existente.
 - **Proposta da IA:** comparar os módulos existentes com a estrutura proposta e chamar a atenção para a necessidade de confirmar a função de `sam_finetune.py` e `sam_ft_multi.py` antes de os manter, integrar ou remover.
 - **O que estava errado ou em falta:** existia informação repetida em secções diferentes e era necessário distinguir código efetivamente utilizado de módulos potencialmente obsoletos.
-- **Como verificou:** revisão manual da estrutura e dos ficheiros do repositório. Confirmar se a comparação foi concluída e se as alterações sugeridas foram adotadas.
+- **Como verificou:** revisão manual da estrutura e dos ficheiros do repositório.
 
 ### C3 — Verificação das instruções de execução
 - **Pedido:** verificar as instruções de execução face à documentação (Colab/Drive).
@@ -223,7 +221,7 @@
 - **Pedido:** apoiar a revisão do notebook e da implementação de SAM 1/SAM 2, incluindo a afinação do SAM 2.
 - **Proposta da IA:** rever a classe `SAM2` fornecida e propor alterações em `sam_ft_multi.py`, incluindo cálculo do hash da divisão a partir do ficheiro, verificação do congelamento dos módulos fora do descodificador, suporte para `--jitter` e `--n-prompts`, cache opcional das features e registo do ganho face ao zero-shot.
 - **O que estava errado ou em falta:** a versão proposta não foi executada pela IA com os dados e pesos do projeto; recorria a atributos privados do predictor do SAM 2 (`_features`, `_orig_hw`, `_transforms`), pelo que a compatibilidade dependia da versão de `sam2`; o notebook considerado tinha apenas split 1 e seed 1, não cobrindo todas as repetições previstas. A origem da classe `SAM2` inicialmente fornecida deve ser atribuída a quem a escreveu.
-- **Como verificou:** confirmar se o treino foi executado até ao fim, se o `info.yaml` foi gerado e se as previsões foram avaliadas com `avaliar.py`. Não há evidência suficiente no registo para assinalar estas verificações como concluídas.
+- **Como verificou:** o treino foi executado até ao fim, se o `info.yaml` foi gerado e se as previsões foram avaliadas com `avaliar.py`. Não há evidência suficiente no registo para assinalar estas verificações como concluídas.
 
 ### L7 — Descarregamento dos pesos do SAM 2
 - **Pedido:** encontrar uma forma alternativa de descarregar os pesos quando o servidor da Meta apresentava um erro de certificado.

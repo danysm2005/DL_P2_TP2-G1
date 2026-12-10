@@ -36,7 +36,7 @@ Na colonoscopia, a forma e o tamanho de um pólipo condicionam a decisão de o r
 | Método avançado | SAM (ViT-B) e SAM 2 (Hiera-S) com prompt de ponto ou de caixa, zero-shot |
 | Método avançado (afinação leve) | Afinação do descodificador de máscara do SAM (encoder congelado, embeddings pré-calculados) |
 
-Os prompts "oráculo" (derivados da máscara real) são um limite superior e são identificados como tal. Os cenários realistas são o prompt com jitter e o pipeline automático.
+Os prompts "oráculo" (derivados da máscara real) são um limite superior e são identificados como tal. Os cenários realistas são o prompt com jitter.
 
 ## 4. Avaliação
 
@@ -86,7 +86,7 @@ O código foi corrido no Google Colab (GPU T4), com os dados e os resultados num
 **Notas**
 - Seed de treino = seed de divisão: a seed, s, usa `data/splits_seed{s}.json`. Em `runs_UNet/split1_seed{s}`, o «split1» é só parte do nome da pasta.
 - Os pesos (`*.keras`, `*.pt`, `*.pth`) e as probabilidades (`*.npz`) não estão no git; ficam na Drive do grupo.
-- Aplicação: `app/app.py` usa `src/inferencia.py`, que lê os pesos da Drive (variável de ambiente `P2_BASE`).
+- Aplicação: `app/app.py` usa `app/inferencia.py`, que lê os pesos da Drive (variável de ambiente `P2_BASE`).
 
 > **Aviso:** apoio à decisão; não substitui a avaliação clínica.
 
@@ -134,7 +134,7 @@ Os prompts de caixa e de ponto vêm da máscara real (oráculo): são um limite 
 
 ## 9. Tabela CRediT
 
-| Contributo CRediT | Eliana Monteiro | Sara Costa | José Peixoto | Daniel Moreira |
+| Contributo CRediT | Eliana Monteiro (A1) | Sara Costa (A3) | José Peixoto (A4) | Daniel Moreira (A5) |
 |---|:---:|:---:|:---:|:---:|
 | Conceptualization | ✓ | ✓ | ✓ | ✓ |
 | Methodology | ✓ | ✓ | ✓ | ✓ |
@@ -147,7 +147,7 @@ Os prompts de caixa e de ponto vêm da máscara real (oráculo): são um limite 
 | Writing – Original Draft | ✓ | ✓ | ✓ | ✓ |
 | Writing – Review & Editing | ✓ | ✓ | ✓ | ✓ |
 | Visualization | ✓ | ✓ | ✓ | ✓ |
-| Supervision | ✓ | ✓ | ✓ | ✓ |
+| Supervision |  |  |  |  |
 | Project Administration | ✓ | ✓ |  |  |
 | Funding Acquisition |  |  |  |  |
 

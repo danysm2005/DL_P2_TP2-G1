@@ -1,4 +1,4 @@
-﻿=== 1. TABELA GLOBAL KVASIR-SEG — SEM JITTER (3 SEEDS) ===,Origem: resultados_finais_relatorio/tabela_global_3seeds.csv
+﻿=== 1. TABELA GLOBAL KVASIR-SEG — SEM JITTER (3 SEEDS) ===,Origem: tabela_global_3seeds.csv
 Modelo,mDice (Média ± DP),IC 95% Bootstrap (mDice),mIoU (Média ± DP),Erro Rel. Área (%),Falhas Dice<0.5 (%)
 SAM2 FT (Caixa),0.9372 ± 0.0038,"[0.9258, 0.9475]",0.8928 ± 0.0048,8.93 ± 1.97,2.3 ± 0.6
 SAM1 FT (Caixa),0.9231 ± 0.0021,"[0.9109, 0.9336]",0.8695 ± 0.0016,10.17 ± 2.11,1.3 ± 1.2
@@ -22,7 +22,7 @@ Posicao,Seed_1,Seed_2,Seed_3
 8º,SAM2 ZS (Ponto) (0.7838),SAM2 ZS (Ponto) (0.7024),SAM2 ZS (Ponto) (0.7537)
 9º,SAM1 ZS (Ponto) (0.5760),SAM1 ZS (Ponto) (0.5026),SAM1 ZS (Ponto) (0.5079)
 
-=== 3. DIFERENÇAS EMPARELHADAS BOOTSTRAP (VS. U-NET) ===,Origem: resultados_finais_relatorio/tabela_diferencas_emparelhadas_vs_unet.csv
+=== 3. DIFERENÇAS EMPARELHADAS BOOTSTRAP (VS. U-NET) ===,Origem: tabela_diferencas_emparelhadas_vs_unet.csv
 Comparação,Δ mDice,IC 95% Bootstrap (Δ),Significativo
 SAM1 ZS (Caixa) vs. U-Net,-0.0372,"[-0.0646, -0.0110]",Sim
 SAM1 ZS (Ponto) vs. U-Net,-0.3707,"[-0.4108, -0.3297]",Sim
@@ -33,7 +33,7 @@ SAM1 FT (Ponto) vs. U-Net,-0.0078,"[-0.0251, +0.0099]",Não
 SAM2 FT (Caixa) vs. U-Net,0.0377,"[+0.0218, +0.0537]",Sim
 SAM2 FT (Ponto) vs. U-Net,0.0179,"[+0.0030, +0.0333]",Sim
 
-=== 4. ROBUSTEZ AO JITTER — ZERO-SHOT (SAM 1 E SAM 2) ===,Origem: resultados_finais_relatorio/tabela_jitter_sam1_sam2.csv
+=== 4. ROBUSTEZ AO JITTER — ZERO-SHOT (3 SEEDS) ===,Origem: tabela_jitter_sam1_sam2.csv
 Modelo,Prompt,Jitter (%),Repetições,mDice (Média ± DP),mIoU (Média ± DP),Desvio Intra-Imagem,Falhas Dice<0.5 (%)
 SAM 1 (ViT-B),caixa,0,1,0.8624 ± 0.0124,0.7963 ± 0.0125,0.0,6.7%
 SAM 1 (ViT-B),caixa,5,5,0.8678 ± 0.0070,0.7982 ± 0.0082,0.016,5.3%
@@ -48,7 +48,7 @@ SAM 2 (Hiera-S),caixa,20,5,0.7969 ± 0.0147,0.7207 ± 0.0122,0.099,10.3%
 SAM 2 (Hiera-S),ponto_centro,0,1,0.7466 ± 0.0411,0.6685 ± 0.0395,0.0,19.0%
 SAM 2 (Hiera-S),ponto_aleatorio,0,5,0.7313 ± 0.0449,0.6527 ± 0.0470,0.1499,19.0%
 
-=== 5. ROBUSTEZ AO JITTER — FINE-TUNING (SAM 1 E SAM 2 FT) ===,Origem: resultados_finais_relatorio/tabela_jitter_fine_tuning.csv
+=== 5. ROBUSTEZ AO JITTER — FINE-TUNING (3 SEEDS) ===,Origem: tabela_jitter_fine_tuning.csv
 modelo,prompt_treino,tipo,jitter,mDice_med,mDice_dp,mIoU_med,mIoU_dp,dp_intra,falhas,mDice (Média ± DP)
 sam2_hiera_s,caixa,caixa,0.0,0.9371916492878952,0.0038274316847432,0.8928027031781599,0.0047886181816988,0.0,2.333333333333333,0.9372 ± 0.0038
 sam2_hiera_s,caixa,caixa,0.05,0.936989182818474,0.0018657870645,0.8912356989613549,0.0029405220304449,0.0071311673823405,1.6666666666666667,0.9370 ± 0.0019
@@ -63,7 +63,7 @@ sam_vit_b,caixa,caixa,0.2,0.86802662767598,0.004407804273244,0.78838320765226,0.
 sam_vit_b,ponto_centro,ponto_aleatorio,0.0,0.7855280117513179,0.036475012076683,0.6884991300284341,0.0460243708160148,0.109155525147845,9.0,0.7855 ± 0.0365
 sam_vit_b,ponto_centro,ponto_centro,0.0,0.8917956989683155,0.0122983126997453,0.8232656831288653,0.0118726032446896,0.0,2.6666666666666665,0.8918 ± 0.0123
 
-=== 6. GENERALIZAÇÃO EXTERNA — CVC-CLINICDB (612 IMAGENS) ===,Origem: resultados_finais_relatorio/tabela_5_generalizacao_cvc_completa.csv
+=== 6. GENERALIZAÇÃO EXTERNA — CVC-CLINICDB (612 IMAGENS) ===,Origem: tabela_5_generalizacao_cvc_completa.csv
 Modelo,CVC mDice (Média ± DP),CVC mIoU (Média ± DP),Erro Rel. Área (%),Falhas Dice<0.5 (%),Δ mDice (CVC - Kvasir)
 SAM2 FT (Caixa),0.9244 ± 0.0039,0.8694 ± 0.0045,9.82%,0.8%,-0.0128
 SAM2 ZS (Caixa),0.9211 ± 0.0000,0.8661 ± 0.0000,16.96%,1.3%,0.0416
@@ -75,7 +75,7 @@ SAM1 FT (Ponto),0.7973 ± 0.0115,0.7050 ± 0.0105,102.15%,10.7%,-0.0945
 SAM2 ZS (Ponto),0.7361 ± 0.0000,0.6590 ± 0.0000,217.44%,22.1%,-0.0105
 SAM1 ZS (Ponto),0.4467 ± 0.0000,0.3691 ± 0.0000,760.76%,63.6%,-0.0821
 
-=== 7. ANÁLISE POR SUBGRUPOS CLÍNICOS (OFICIAL — src/avaliar.py) ===,Origem: resultados_finais_relatorio/tabela_subgrupos_oficial_avaliar.csv
+=== 7. SUBGRUPOS CLÍNICOS OFICIAIS (src/avaliar.py) ===,Origem: tabela_subgrupos_oficial_avaliar.csv
 Modelo,Geral (mDice),Pólipos Pequenos (<2% área),Com Reflexos Especulares,Limites Pouco Definidos
 SAM2 FT (Caixa),0.9372,0.9429,0.9359,0.9409
 SAM1 FT (Caixa),0.9231,0.9421,0.9257,0.9273
@@ -87,13 +87,37 @@ SAM1 ZS (Caixa),0.8624,0.9299,0.8436,0.9055
 SAM2 ZS (Ponto),0.7466,0.4967,0.7252,0.7282
 SAM1 ZS (Ponto),0.5288,0.4695,0.5286,0.4351
 
-"=== 8. CALIBRAÇÃO U-NET (ECE, BRIER, TEMPERATURE SCALING) ===",Origem: resultados_finais_relatorio/tabela_calibracao_unet.csv
+=== 8. DISTÂNCIA DE HAUSDORFF — KVASIR-SEG (3 SEEDS) ===,Origem: tabela_hausdorff_kvasir_3seeds.csv
+Modelo,Kvasir HD Máx (px),Kvasir HD95 (px)
+SAM2 ZS (Caixa),61.89 ± 3.29,47.66 ± 4.10
+SAM2 FT (Caixa),64.50 ± 0.94,30.01 ± 3.74
+SAM1 FT (Caixa),65.83 ± 5.26,38.04 ± 4.52
+SAM1 ZS (Caixa),76.92 ± 4.31,59.47 ± 3.98
+U-Net,89.30 ± 2.50,49.75 ± 2.97
+SAM2 FT (Ponto),91.06 ± 6.42,48.47 ± 5.17
+SAM1 FT (Ponto),96.02 ± 4.83,55.72 ± 1.96
+SAM2 ZS (Ponto),130.32 ± 8.90,92.63 ± 9.24
+SAM1 ZS (Ponto),194.13 ± 7.61,163.87 ± 10.64
+
+=== 9. DISTÂNCIA DE HAUSDORFF — CVC-CLINICDB (612 IMAGENS) ===,Origem: tabela_hausdorff_cvc_3seeds.csv
+Modelo,CVC HD Máx (px),CVC HD95 (px)
+SAM2 FT (Caixa),16.73 ± 0.57,12.21 ± 0.22
+SAM2 ZS (Caixa),18.28 ± 0.00,13.17 ± 0.00
+SAM1 FT (Caixa),19.54 ± 1.37,14.91 ± 1.40
+SAM1 ZS (Caixa),24.50 ± 0.00,18.77 ± 0.00
+SAM2 FT (Ponto),33.85 ± 0.10,27.19 ± 0.47
+U-Net,47.93 ± 1.05,43.37 ± 1.00
+SAM1 FT (Ponto),49.26 ± 3.47,41.32 ± 3.27
+SAM2 ZS (Ponto),54.38 ± 0.00,47.65 ± 0.00
+SAM1 ZS (Ponto),121.36 ± 0.00,114.63 ± 0.00
+
+"=== 10. CALIBRAÇÃO U-NET — ECE, BRIER E TEMPERATURE SCALING ===",Origem: tabela_calibracao_unet.csv
 Seed,Temperatura (T),ECE Antes,ECE Depois,Brier Antes,Brier Depois
 1,1.7671,0.01826,0.01314,0.02386,0.02214
 2,1.322,0.02092,0.01244,0.02681,0.02573
 3,1.5601,0.02531,0.01421,0.03131,0.02936
 
-=== 9. CURVA RISCO-COBERTURA (U-NET CALIBRADA) ===,Origem: resultados_finais_relatorio/tabela_risco_cobertura.csv
+=== 11. CURVA RISCO-COBERTURA — U-NET CALIBRADA ===,Origem: tabela_risco_cobertura.csv
 Cobertura (%),mDice Médio,DP
 20.0,0.937,0.0107
 25.0,0.9398,0.0111
@@ -113,7 +137,28 @@ Cobertura (%),mDice Médio,DP
 95.0,0.9057,0.0116
 100.0,0.8988,0.013
 
-=== 10. 10 PIORES CASOS COMPARATIVOS (SEED 1) ===,Origem: resultados_finais_relatorio/tabela_10_piores_casos_seed1.csv
+=== 12. XAI SEG-GRAD-CAM — AUC DA CURVA DE DELEÇÃO (U-NET) ===,Origem: tabela_auc_delecao_unet.csv
+Seed,AUC_Conf_GradCAM,AUC_Conf_Aleatorio,AUC_mDice_GradCAM,AUC_mDice_Aleatorio
+1,0.3848,0.4969,0.3878,0.5019
+2,0.5415,0.4547,0.5188,0.4502
+3,0.3339,0.4066,0.288,0.4177
+Média ± DP,0.4201 ± 0.1082,0.4527 ± 0.0452,0.3982 ± 0.1158,0.4566 ± 0.0425
+
+=== 13. XAI SEG-GRAD-CAM — CURVA DE DELEÇÃO POR PASSO ===,Origem: tabela_curva_delecao_unet.csv
+Fracao_Removida (%),Conf_GradCAM_Med,Conf_GradCAM_DP,Conf_Aleat_Med,Conf_Aleat_DP,mDice_GradCAM_Med,mDice_GradCAM_DP,mDice_Aleat_Med,mDice_Aleat_DP
+0.0,1.0,0.0,1.0,0.0,0.8979,0.0167,0.8979,0.0167
+10.0,0.7834,0.0945,0.8446,0.0476,0.7519,0.0867,0.795,0.0288
+20.0,0.7315,0.0636,0.7511,0.049,0.6816,0.0823,0.7338,0.036
+30.0,0.6294,0.0947,0.659,0.0527,0.5786,0.1179,0.6632,0.0389
+40.0,0.5032,0.1282,0.5627,0.0467,0.4648,0.1377,0.5853,0.0347
+50.0,0.3808,0.1748,0.4673,0.0612,0.3608,0.1777,0.5032,0.0556
+60.0,0.2915,0.1954,0.3654,0.0726,0.2835,0.1907,0.4064,0.0779
+70.0,0.212,0.1845,0.2456,0.0811,0.2202,0.182,0.2798,0.1034
+80.0,0.1316,0.1356,0.1207,0.0586,0.1445,0.1422,0.1409,0.0835
+90.0,0.0365,0.0449,0.0101,0.0029,0.0469,0.0576,0.0097,0.0061
+100.0,0.0014,0.0008,0.0014,0.0008,0.0,0.0,0.0,0.0
+
+=== 14. 10 PIORES CASOS — SEED 1 ===,Origem: tabela_10_piores_casos_seed1.csv
 stem,SAM1 FT (Caixa),SAM1 FT (Ponto),SAM1 ZS (Caixa),SAM1 ZS (Ponto),SAM2 FT (Caixa),SAM2 FT (Ponto),SAM2 ZS (Caixa),SAM2 ZS (Ponto),U-Net
 cju16whaj0e7n0855q7b6cjkm,0.4988692793698862,0.6383381943793509,0.7770464808253034,0.4689890534111728,0.4086994319735004,0.5027547739950747,0.5042614108162748,0.4646139705883751,0.7257722235323654
 cju5cjh3xattc0817j2vbulzi,0.6161375491022987,0.4235794818210125,0.6143928514446875,0.007267579051405,0.689714446082071,0.6413254141930562,0.4554390294068364,0.0091466289532807,0.6872831293696791
@@ -126,7 +171,7 @@ cju33231uy4gi0993qc7b1jch,0.7950624628201856,0.7456875210430244,0.91271693900357
 cju0roawvklrq0799vmjorwfv,0.8458112003050835,0.7687607561671775,0.0014189860351474,0.8705918382974189,0.8700168809247428,0.8305588075728412,1.945033357318295e-12,0.8720383530393057,0.8120602747744855
 cju5k7r0yf98c09878csbxb4d,0.9209480347422276,0.912514484357528,0.9635748564238568,0.0394593755003967,0.9383010432195358,0.9045667026256414,0.9348425050269206,0.0620393120537156,0.4553097824145516
 
-=== 11. TOP 10 PIORES CASOS POR MODELO (3 SEEDS) ===,Origem: resultados_finais_relatorio/tabela_7_top10_piores_casos.csv
+=== 15. TOP 10 PIORES CASOS POR MODELO (3 SEEDS) ===,Origem: tabela_7_top10_piores_casos.csv
 Modelo,Rank Pior,Seed,Imagem,Dice
 U-Net,1,3,cju7b1ygu1msd0801hywhy0mc,0.0089
 U-Net,2,3,cju8cattbsivm0818p446wgel,0.1091
@@ -169,39 +214,15 @@ SAM2 FT (Ponto),8,3,cju2lyynuymli0855g7fxgbhe,0.5663
 SAM2 FT (Ponto),9,2,cju439oazm2fu0871ma0vvrft,0.6158
 SAM2 FT (Ponto),10,2,cju41p90plcsx08018cnzpndc,0.6271
 
-=== 12. U-NET — THRESHOLDS E MÉTRICAS VAL/TEST POR SEED ===,Origem: unet_val/test_seed*.npz
-Seed,Threshold_Val,Val_mDice,Val_mIoU,Test_mDice,Test_mIoU
-1,0.3,0.8899,0.8237,0.9108,0.8517
-2,0.7,0.9098,0.8529,0.9046,0.8473
-3,0.5,0.8771,0.8164,0.8832,0.8218
-
-=== 13. TEMPOS DE INFERÊNCIA (s/imagem) ===,Origem: tempos.json
+=== 16. TEMPOS DE INFERÊNCIA POR IMAGEM ===,Origem: tabela_tempos_inferencia.csv
 Modelo,Tempo_s_por_imagem
-SAM1 caixa,0.87
-SAM1 ponto,0.87
-U-Net,0.0956
-
-=== EXTRA — tabela_hausdorff_cvc_3seeds.csv ===,Origem: resultados_finais_relatorio/tabela_hausdorff_cvc_3seeds.csv
-Modelo,CVC HD Máx (px),CVC HD95 (px)
-SAM2 FT (Caixa),16.73 ± 0.57,12.21 ± 0.22
-SAM2 ZS (Caixa),18.28 ± 0.00,13.17 ± 0.00
-SAM1 FT (Caixa),19.54 ± 1.37,14.91 ± 1.40
-SAM1 ZS (Caixa),24.50 ± 0.00,18.77 ± 0.00
-SAM2 FT (Ponto),33.85 ± 0.10,27.19 ± 0.47
-U-Net,47.93 ± 1.05,43.37 ± 1.00
-SAM1 FT (Ponto),49.26 ± 3.47,41.32 ± 3.27
-SAM2 ZS (Ponto),54.38 ± 0.00,47.65 ± 0.00
-SAM1 ZS (Ponto),121.36 ± 0.00,114.63 ± 0.00
-
-=== EXTRA — tabela_hausdorff_kvasir_3seeds.csv ===,Origem: resultados_finais_relatorio/tabela_hausdorff_kvasir_3seeds.csv
-Modelo,Kvasir HD Máx (px),Kvasir HD95 (px)
-SAM2 ZS (Caixa),61.89 ± 3.29,47.66 ± 4.10
-SAM2 FT (Caixa),64.50 ± 0.94,30.01 ± 3.74
-SAM1 FT (Caixa),65.83 ± 5.26,38.04 ± 4.52
-SAM1 ZS (Caixa),76.92 ± 4.31,59.47 ± 3.98
-U-Net,89.30 ± 2.50,49.75 ± 2.97
-SAM2 FT (Ponto),91.06 ± 6.42,48.47 ± 5.17
-SAM1 FT (Ponto),96.02 ± 4.83,55.72 ± 1.96
-SAM2 ZS (Ponto),130.32 ± 8.90,92.63 ± 9.24
-SAM1 ZS (Ponto),194.13 ± 7.61,163.87 ± 10.64
+U-Net,0.0759
+SAM2 ZS (Caixa),0.1752
+SAM2 FT (Caixa),0.1754
+SAM2 ZS (Ponto),0.179
+SAM2 FT (Ponto),0.1889
+SAM1 ZS (Caixa),0.3847
+SAM1 ZS (Ponto),0.3923
+SAM1 FT (Caixa),0.3973
+SAM1 FT (Ponto),0.4032
 

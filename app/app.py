@@ -15,7 +15,7 @@ except NameError:
     RAIZ = Path("/content/drive/MyDrive/P2_app")
 sys.path.insert(0, str(RAIZ))
 
-from src.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
+from app.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
                             listar_imagens_teste, metricas_modelo, modelos_simulados,
                             pre_carregar, predict)
 

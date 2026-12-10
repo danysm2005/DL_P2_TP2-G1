@@ -50,7 +50,7 @@ O protocolo experimental completo (hipóteses H1–H5, critérios de seleção d
 ## 5. Estrutura do Repositório
 
 ```
-DL_P2_TP1-G1/
+DL_P2_TP2-G1/
   README.md        # problema, dados, como executar, estado das vias
   AI_LOG.md        # registo do uso de IA (todos os membros)
   PROTOCOLO.md     # protocolo experimental, fechado antes de tocar no teste

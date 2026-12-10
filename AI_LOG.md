@@ -1,7 +1,7 @@
 # AI_LOG.md — Registo de uso de assistente de IA
 
 **Projeto:** P2 — Tema A2: segmentação de pólipos em colonoscopia com modelos fundacionais (Kvasir-SEG)
-**Grupo:** `DL_P2_TP1-G1`
+**Grupo:** `DL_P2_TP2-G1`
 **Assistente:** Claude (Anthropic)
 
 ---

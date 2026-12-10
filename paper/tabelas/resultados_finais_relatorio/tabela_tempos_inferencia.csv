@@ -1,0 +1,10 @@
+Modelo,Tempo_s_por_imagem
+U-Net,0.0759
+SAM2 ZS (Caixa),0.1752
+SAM2 FT (Caixa),0.1754
+SAM2 ZS (Ponto),0.179
+SAM2 FT (Ponto),0.1889
+SAM1 ZS (Caixa),0.3847
+SAM1 ZS (Ponto),0.3923
+SAM1 FT (Caixa),0.3973
+SAM1 FT (Ponto),0.4032

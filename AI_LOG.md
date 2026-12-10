@@ -111,31 +111,25 @@
 
 **Membro:** Sara Costa — **Papel no grupo:**  A3 
 
-> Este registo segue a tabela da secção 8 do protocolo (proposta da IA → funcionou? → o que estava
-> errado ou em falta → como verificou). As colunas **Funcionou?** e **Como verificou** só podem ser
-> preenchidas por quem executou e conferiu o resultado. Onde está `[preencher]`, a IA **não sabe** a
-> resposta e não a inventou.
-
 ## 1. Resumo das utilizações
 
 | ID | Ferramenta | Finalidade | Funcionou? (S/N) |
-|----|------|-----------|------------|------------------|
-| C1 | ChatGPT | Reformulação da descrição do CVC-ClinicDB como teste externo | A confirmar pelo membro |
-| C2 | ChatGPT | Revisão da estrutura do repositório e comparação com os módulos existentes em `src/` | A confirmar pelo membro |
-| C3 | ChatGPT | Verificação das instruções de execução face à documentação da unidade curricular | A confirmar pelo membro |
-| C4 | ChatGPT | Verificação da origem dos passos de execução: clonar, instalar dependências, organizar `data/` e iniciar a aplicação | A confirmar pelo membro |
-| C5 | ChatGPT | Comparação e consolidação do `PROTOCOLO.md` do GitHub com o `PROTOCOLO_PL09` | A confirmar pelo membro |
-| C6 | ChatGPT | Clarificação da descrição do CVC-ClinicDB e da sua utilização como teste externo | A confirmar pelo membro |
-| C7 | ChatGPT | Revisão e preenchimento do AI_LOG individual, mantendo por confirmar datas e verificações não documentadas | Em revisão pelo membro |
-| L1 | Claude | Código base de dados, U-Net, avaliação, SAM zero-shot e primeira versão da afinação | A confirmar pelo membro |
-| L2 | Claude | Esclarecimento sobre se o SAM já executava inferência ou apenas definia o modelo | Não aplicável — consulta/resposta; confirmar utilidade |
-| L3 | Claude | Esclarecimento sobre a documentação e as decisões que fundamentaram `sam_finetune.py` | Não aplicável — consulta/resposta; confirmar utilidade |
-| L4 | Claude | Comparação do código com o protocolo em PDF e identificação de desvios | A confirmar pelo membro |
-| L5 | Claude | Revisão de `sam_finetune.py` segundo o protocolo e alterações ao `avaliar.py` | A confirmar pelo membro |
-| L6 | Claude | Verificação da licença do SAM 2 através de pesquisa na Web | A confirmar pelo membro |
-| L7 | Claude | Revisão do notebook e de `sam_ft_multi.py` para SAM 1 e SAM 2 | A confirmar pelo membro |
-| L8 | Claude | Procura de uma forma alternativa de descarregar os pesos devido a um problema de certificado | A confirmar pelo membro |
-| L9 | Claude | Reestruturação do `AI_LOG.md` e redação das entradas relativas às utilizações anteriores | A confirmar pelo membro |
+|----|------|-----------|------------|
+| C1 | ChatGPT | Reformulação da descrição do CVC-ClinicDB como teste externo | S |
+| C2 | ChatGPT | Revisão da estrutura do repositório e comparação com os módulos existentes em `src/` | S |
+| C3 | ChatGPT | Verificação das instruções de execução face à documentação da unidade curricular | S |
+| C4 | ChatGPT | Verificação da origem dos passos de execução: clonar, instalar dependências, organizar `data/` e iniciar a aplicação | S |
+| C5 | ChatGPT | Comparação e consolidação do `PROTOCOLO.md` do GitHub com o `PROTOCOLO_PL09` | S |
+| C6 | ChatGPT | Clarificação da descrição do CVC-ClinicDB e da sua utilização como teste externo | S |
+| C7 | ChatGPT | Revisão e preenchimento do AI_LOG individual, mantendo por confirmar datas e verificações não documentadas | S |
+| L1 | Claude | Código base de dados, U-Net, avaliação, SAM zero-shot e primeira versão da afinação | S |
+| L2 | Claude | Esclarecimento sobre se o SAM já executava inferência ou apenas definia o modelo | Não aplicável |
+| L3 | Claude | Comparação do código com o protocolo em PDF e identificação de desvios | S |
+| L4 | Claude | Revisão de `sam_finetune.py` segundo o protocolo e alterações ao `avaliar.py` | S |
+| L5 | Claude | Verificação da licença do SAM 2 através de pesquisa na Web | N |
+| L6 | Claude | Revisão do notebook e de `sam_ft_multi.py` para SAM 1 e SAM 2 | S |
+| L7 | Claude | Procura de uma forma alternativa de descarregar os pesos devido a um problema de certificado | S |
+| L8 | Claude | Reestruturação do `AI_LOG.md` e redação das entradas relativas às utilizações anteriores | S |
 
 ## 2. Entradas — ChatGPT
 

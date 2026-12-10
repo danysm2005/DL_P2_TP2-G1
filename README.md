@@ -60,7 +60,7 @@ DL_P2_TP2-G1/
                    # avaliar.py, sam_ft_multi.py, __init__.py
   notebooks/       # 1_unet_sam_analise.py, 2_jitter.py, 3_cvc.py (exportados do Colab)
   runs/            # logs, checkpoints e máscaras previstas; fora do git
-  app/app.py       # interface Gradio: imagem + clique/caixa -> máscara + área
+  app/             # app.py (interface Gradio: imagem + clique/caixa -> máscara + área), inferencia.py
   paper/           # resultados.csv, figuras/ e tabelas/ com os reultados finais
   requirements.txt
 ```

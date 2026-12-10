@@ -1,4 +1,4 @@
-#gradio: U-Net, SAM e SAM 2 (com e sem afinação), com Dice, IoU, HD95 e tempo em segundos
+# gradio: U-Net, SAM e SAM 2 (com e sem afinação), layout compacto a ecrã inteiro, Prevista vs Real e tooltips
 import inspect
 import sys
 import time
@@ -11,64 +11,186 @@ from scipy.ndimage import distance_transform_edt
 # app/app.py -> a raiz do projeto (pasta onde está src/) é o pai da pasta app/
 try:
     RAIZ = Path(__file__).resolve().parents[1]
-except NameError:                                   # se correres num notebook (sem __file__)
+except NameError:
     RAIZ = Path("/content/drive/MyDrive/P2_app")
 sys.path.insert(0, str(RAIZ))
 
-from app.inferencia import (MODELOS, detalhe_modelo, metricas_modelo, modelos_simulados,
+from src.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
+                            listar_imagens_teste, metricas_modelo, modelos_simulados,
                             pre_carregar, predict)
 
 # --------------------------------------------------------------------------- #
-# Estilo
+# Estilo (compacto na vertical + largura total)
 # --------------------------------------------------------------------------- #
 TEMA = gr.themes.Soft(
     primary_hue="teal", secondary_hue="cyan", neutral_hue="slate",
     font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"],
-    radius_size=gr.themes.sizes.radius_lg,
+    radius_size=gr.themes.sizes.radius_md,
 )
 
 CSS = """
-.gradio-container { max-width: 1200px !important; margin: auto; }
+.gradio-container, .gradio-container .contain {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 6px 12px !important;
+}
+.gradio-container .gap { gap: 8px !important; }
+.gradio-container .html-container,
+.gradio-container .prose { overflow: visible !important; padding: 0 !important; }
 footer { display: none !important; }
-.hero { background: linear-gradient(135deg, #0f766e 0%, #0891b2 100%);
-  color: #fff; padding: 28px 32px; border-radius: 16px; margin-bottom: 12px; }
-.hero h1 { margin: 0 0 6px 0; font-size: 1.9rem; font-weight: 700; color: #fff; }
-.hero p  { margin: 0; opacity: .92; font-size: 1rem; color: #fff; }
-.aviso { border-left: 5px solid #f59e0b; background: rgba(245,158,11,.12);
-  padding: 12px 16px; border-radius: 10px; font-size: .92rem; margin-bottom: 8px; }
-.grelha  { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.grelha3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.seccao { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 14px 0 6px; }
-.cartao { background: var(--block-background-fill); border: 1px solid var(--border-color-primary);
-  border-radius: 14px; padding: 14px 16px; }
-.cartao .rotulo { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; opacity: .65; }
-.cartao .valor  { font-size: 1.45rem; font-weight: 700; margin-top: 2px; }
-.cartao .sub    { font-size: .78rem; opacity: .65; }
-.badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+
+/* Cabeçalho compacto com aviso integrado */
+.topo {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  background: linear-gradient(135deg, #0f766e 0%, #0891b2 100%);
+  color: #fff; padding: 10px 18px; border-radius: 12px;
+}
+.topo h1 { margin: 0; font-size: 1.3rem; font-weight: 700; color: #fff; line-height: 1.2; }
+.topo .sub-topo { margin: 2px 0 0; opacity: .9; font-size: .8rem; color: #fff; }
+.topo-aviso {
+  background: rgba(245, 158, 11, .22); border: 1px solid rgba(251, 191, 36, .65);
+  color: #fef3c7; padding: 5px 11px; border-radius: 999px; font-size: .78rem; font-weight: 600;
+  white-space: nowrap;
+}
+
+.dica { font-size: .8rem; color: var(--body-text-color-subdued); padding: 0 4px; margin: -2px 0; }
+.aviso { border-left: 4px solid #f59e0b; background: rgba(245,158,11,.12);
+  padding: 6px 10px; border-radius: 8px; font-size: .8rem; margin: 4px 0; }
+
+.grelha4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grelha3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 1100px) {
+  .grelha4 { grid-template-columns: repeat(2, 1fr); }
+}
+
+.seccao { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; opacity: .65; margin: 8px 0 4px; }
+
+.cartao { position: relative; background: var(--block-background-fill);
+  border: 1px solid var(--border-color-primary); border-radius: 10px; padding: 8px 10px;
+  cursor: help; transition: border-color .15s ease; }
+.cartao:hover { border-color: #0d9488; z-index: 40; }
+.cartao .rotulo { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em;
+  opacity: .72; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.cartao .info-ic { font-size: .76rem; opacity: .55; font-weight: 700; }
+.cartao:hover .info-ic { opacity: 1; color: #0d9488; }
+.cartao .valor  { font-size: 1.15rem; font-weight: 700; margin-top: 2px; line-height: 1.2; }
+.cartao .sub    { font-size: .7rem; opacity: .65; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Tooltip ao passar o rato */
+.tip-box {
+  visibility: hidden; opacity: 0; pointer-events: none;
+  position: absolute; bottom: calc(100% + 8px); left: 0;
+  width: 260px; max-width: 320px;
+  background: #0f172a; color: #f8fafc; font-size: .77rem; line-height: 1.4;
+  font-weight: 400; text-transform: none; letter-spacing: normal;
+  padding: 9px 11px; border-radius: 9px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, .3);
+  transition: opacity .15s ease, transform .15s ease;
+  transform: translateY(4px); z-index: 999;
+}
+.grelha4 .cartao:nth-child(n+3) .tip-box,
+.grelha3 .cartao:last-child .tip-box { left: auto; right: 0; }
+.cartao:hover .tip-box,
+.badge-wrap:hover .tip-box { visibility: visible; opacity: 1; transform: translateY(0); }
+
+.badge-wrap { position: relative; display: inline-block; cursor: help; }
+.badge-wrap .tip-box { left: 0; right: auto; width: 310px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
 .ok    { background: rgba(16,185,129,.18); color: #059669; }
 .warn  { background: rgba(245,158,11,.20); color: #b45309; }
-.vazio { color: var(--body-text-color-subdued); text-align: center; padding: 32px 0; }
-.rodape { font-size: .78rem; opacity: .65; text-align: center; margin-top: 10px; }
+
+.legenda { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  font-size: .75rem; padding: 5px 10px; border-radius: 8px;
+  background: var(--block-background-fill); border: 1px solid var(--border-color-primary); margin-top: 4px; }
+.leg-item { display: inline-flex; align-items: center; gap: 5px; }
+.cor-box { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+.vazio { color: var(--body-text-color-subdued); text-align: center; padding: 36px 12px; font-size: .88rem; }
+.rodape { font-size: .72rem; opacity: .6; text-align: center; margin-top: 4px; }
+
+details.ref-box { margin-top: 8px; border: 1px solid var(--border-color-primary);
+  border-radius: 10px; padding: 7px 10px; background: var(--block-background-fill); }
+details.ref-box summary { cursor: pointer; font-size: .78rem; font-weight: 600; opacity: .85; }
+details.ref-box[open] summary { margin-bottom: 8px; }
 """
 
 HERO = """
-<div class="hero">
-  <h1>🩺 Segmentação de Pólipos</h1>
-  <p>Colonoscopia · Kvasir-SEG · A U-Net segmenta sozinha; o SAM e o SAM 2 (com e sem afinação) são guiados por clique ou caixa.</p>
+<div class="topo">
+  <div>
+    <h1>🩺 Segmentação de Pólipos (Colonoscopia)</h1>
+    <div class="sub-topo">Apenas imagens do conjunto de teste (nunca vistas no treino) · Passe o rato sobre qualquer métrica para ver a explicação</div>
+  </div>
+  <div class="topo-aviso">⚠️ Protótipo académico — apoio à decisão; não usar para decisões clínicas reais</div>
 </div>
 """
 
-AVISO = """
-<div class="aviso">
-  <b>⚠️ Protótipo académico — apoio à decisão; não usar para decisões clínicas reais.</b>
-  A área em mm² exige calibração, não disponível.
+LEGENDA_COMP = """
+<div class="legenda">
+  <b>Sobreposição:</b>
+  <span class="leg-item"><span class="cor-box" style="background:#22c55e"></span>Acerto</span>
+  <span class="leg-item"><span class="cor-box" style="background:#facc15"></span>Não apanhado (só Real)</span>
+  <span class="leg-item"><span class="cor-box" style="background:#ef4444"></span>Excesso (só Prevista)</span>
+  <span class="leg-item"><span class="cor-box" style="background:#ffffff;border:1px solid #94a3b8"></span>Contorno real</span>
 </div>
 """
 
 RODAPE = ('<div class="rodape">Dados: Kvasir-SEG, Jha et al. (2020), uso em investigação e ensino, '
           'não comercial · Teste externo: CVC-ClinicDB, Bernal et al. (2015)</div>')
 
-ESTADO_INICIAL = '<div class="vazio">Os resultados aparecem aqui depois de segmentar.</div>'
+ESTADO_INICIAL = '<div class="vazio">Os resultados aparecem aqui depois de segmentar.<br>Passe o rato sobre qualquer métrica para ler a explicação clínica.</div>'
+
+
+# --------------------------------------------------------------------------- #
+# Explicações (tooltips para clínicos)
+# --------------------------------------------------------------------------- #
+TIPS = {
+    "area": (
+        "Percentagem da imagem ocupada pelo pólipo detetado. Serve como noção relativa "
+        "de tamanho (a medição em mm² exigiria calibração do endoscópio)."
+    ),
+    "estab": (
+        "Nos modelos Zero-Shot (SAM / SAM 2), mede a concordância (Dice médio) entre as "
+        "3 máscaras candidatas geradas para o mesmo clique. Abaixo de 0.80 surge o alerta "
+        "'Máscara instável' — tente clicar mais ao centro ou usar Caixa (2 cliques). "
+        "Nos modelos afinados e na U-Net existe apenas 1 máscara."
+    ),
+    "tempo": (
+        "Tempo de inferência para esta imagem. No SAM e SAM 2, a 1.ª segmentação numa "
+        "nova imagem inclui o tempo do codificador; cliques seguintes são quase instantâneos."
+    ),
+    "modelo": (
+        "Arquitetura utilizada e detalhe do checkpoint carregado (Zero-Shot, afinado "
+        "para caixa/ponto ou seed e limiar da U-Net)."
+    ),
+    "dice": (
+        "Grau de sobreposição entre a máscara prevista e a máscara real (0 a 1). "
+        "1.00 é sobreposição perfeita; valores acima de 0.85 indicam boa concordância."
+    ),
+    "iou": (
+        "Interseção sobre União entre a área prevista e a real (0 a 1). Semelhante ao "
+        "Dice, mas penaliza mais desvios nas bordas do pólipo."
+    ),
+    "hd95": (
+        "Distância de Hausdorff (percentil 95), em píxeis. Mede o maior desvio típico "
+        "nas margens do pólipo, ignorando os 5% de pontos extremos. Quanto menor, mais fiel está o contorno."
+    ),
+    "erro_area": (
+        "Diferença percentual entre a área prevista e a área real. Indica também se o "
+        "modelo sobre-estimou (maior que o real) ou sub-estimou (menor que o real) o pólipo."
+    ),
+    "mdice": (
+        "mDice (Mean Dice): média do Dice obtida por este modelo em todo o conjunto de teste. "
+        "Serve como referência global de qualidade do modelo."
+    ),
+    "miou": (
+        "mIoU (Mean IoU): média do IoU obtida por este modelo em todo o conjunto de teste "
+        "(referência global, mais exigente nos contornos)."
+    ),
+    "m_erro_area": (
+        "Erro relativo médio da área (%) obtido por este modelo em todo o conjunto de teste."
+    ),
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -84,8 +206,8 @@ def precisa_prompt(modelo):
 
 def dica(modelo):
     if precisa_prompt(modelo):
-        return msg("👆 Clique no pólipo (ou nos dois cantos de uma caixa) na imagem.")
-    return msg("A U-Net não usa prompts: carregue uma imagem e clique em «Segmentar».")
+        return '<div class="dica">👆 Clique no pólipo (ou nos dois cantos de uma caixa) na imagem de colonoscopia à esquerda.</div>'
+    return '<div class="dica">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste e clique em <b>«Segmentar»</b>.</div>'
 
 
 def dice(a, b, eps=1e-7):
@@ -94,6 +216,13 @@ def dice(a, b, eps=1e-7):
 
 def iou(a, b, eps=1e-7):
     return float(((a & b).sum() + eps) / ((a | b).sum() + eps))
+
+
+def erro_rel_area(gt, pred):
+    a_gt, a_pred = float(gt.sum()), float(pred.sum())
+    if a_gt == 0:
+        return None
+    return 100.0 * abs(a_pred - a_gt) / a_gt
 
 
 def _contorno(m):
@@ -128,7 +257,7 @@ def preparar_gt(gt, forma):
             aviso = "A máscara tem proporções diferentes da imagem: confirme que é a máscara desta imagem."
         from PIL import Image
         g = np.array(Image.fromarray(g.astype(np.uint8)).resize((forma[1], forma[0]), Image.NEAREST))
-    gb = g > (0 if g.max() <= 1 else 127)          # aceita 0/1 e 0/255
+    gb = g > (0 if g.max() <= 1 else 127)
     if not gb.any():
         return None, "A máscara real está vazia: não é possível calcular Dice, IoU e HD."
     return gb, aviso
@@ -142,6 +271,24 @@ def sobrepor(imagem, mascara, cor=(239, 68, 68), alpha=0.5):
     return out.clip(0, 255).astype(np.uint8)
 
 
+def sobrepor_comparacao(imagem, pred, gt):
+    """Sobrepõe Prevista vs Real: Verde=Acerto (TP), Amarelo=Não apanhado (FN), Vermelho=Excesso (FP)."""
+    if gt is None:
+        return None
+    out = imagem.astype(np.float32).copy()
+    p = pred > 0
+    g = gt > 0
+    tp = p & g
+    fn = g & ~p
+    fp = p & ~g
+
+    out[tp] = 0.50 * out[tp] + 0.50 * np.array((34, 197, 94), dtype=np.float32)     # Verde: acerto
+    out[fn] = 0.35 * out[fn] + 0.65 * np.array((250, 204, 21), dtype=np.float32)    # Amarelo: não apanhou
+    out[fp] = 0.45 * out[fp] + 0.55 * np.array((239, 68, 68), dtype=np.float32)     # Vermelho: excesso
+    out[_contorno(g)] = (255, 255, 255)                                             # Contorno real a branco
+    return out.clip(0, 255).astype(np.uint8)
+
+
 def marcar(img, ponto):
     out = img.copy()
     x, y = map(int, ponto)
@@ -149,9 +296,20 @@ def marcar(img, ponto):
     return out
 
 
-def cartao(rotulo, valor, sub=""):
-    return (f'<div class="cartao"><div class="rotulo">{rotulo}</div>'
-            f'<div class="valor">{valor}</div><div class="sub">{sub}</div></div>')
+def cartao(rotulo, valor, sub="", tip=""):
+    tip_html = f'<div class="tip-box">{tip}</div>' if tip else ""
+    ic_html = '<span class="info-ic">ⓘ</span>' if tip else ""
+    return (f'<div class="cartao">'
+            f'<div class="rotulo"><span>{rotulo}</span>{ic_html}</div>'
+            f'<div class="valor">{valor}</div>'
+            f'<div class="sub" title="{sub}">{sub}</div>'
+            f'{tip_html}</div>')
+
+
+def badge_estado(classe, texto, tip):
+    return (f'<div class="badge-wrap">'
+            f'<span class="badge {classe}">{texto} ⓘ</span>'
+            f'<div class="tip-box">{tip}</div></div>')
 
 
 def msg(texto):
@@ -172,88 +330,122 @@ def resultado(img, prompt, modelo, gt=None):
     pct = 100 * px / mask.size
 
     e_unet = modelo == "U-Net"
-    sem_candidatas = e_unet or modelo.endswith("afinado")      # 1 só máscara repetida 3x
+    sem_candidatas = e_unet or modelo.endswith("afinado")
     estab = float(np.mean([dice(masks[i], masks[j]) for i, j in [(0, 1), (0, 2), (1, 2)]]))
     estab_txt = "—" if sem_candidatas else f"{estab:.2f}"
-    estab_sub = "1 só máscara (sem alternativas)" if sem_candidatas else "Dice entre 3 máscaras candidatas"
+    estab_sub = "1 máscara" if sem_candidatas else "3 candidatas"
 
     simulado = modelo in modelos_simulados()
     nome = modelo + (" · SIMULADO" if simulado else "")
-    sub_modelo = "checkpoint não encontrado" if simulado else detalhe_modelo(modelo)
+    sub_modelo = "sem checkpoint" if simulado else detalhe_modelo(modelo)
 
     if simulado:
-        estado = '<span class="badge warn">⚠️ Resultado simulado (sem modelo real)</span>'
+        estado = badge_estado(
+            "warn", "⚠️ Resultado simulado (sem modelo real)",
+            "O ficheiro de pesos ou biblioteca deste modelo não foi carregado; a máscara desenhada é apenas ilustrativa."
+        )
     elif px == 0:
-        estado = '<span class="badge warn">🔴 Máscara vazia</span>'
+        estado = badge_estado(
+            "warn", "🔴 Máscara vazia",
+            "O modelo não detetou nenhum pólipo nesta imagem/região. Tente outro ponto ou desenhe uma caixa à volta da lesão."
+        )
     elif not sem_candidatas and estab < LIMIAR_ESTABILIDADE:
-        estado = '<span class="badge warn">🟠 Máscara instável</span>'
+        estado = badge_estado(
+            "warn", "🟠 Máscara instável",
+            "As 3 máscaras candidatas geradas pelo modelo Zero-Shot discordaram entre si (estabilidade < 0.80). "
+            "Tente clicar mais ao centro do pólipo ou use Caixa (2 cliques) para reduzir a ambiguidade."
+        )
     else:
-        estado = '<span class="badge ok">🟢 Segmentação concluída</span>'
+        estado = badge_estado(
+            "ok", "🟢 Segmentação concluída",
+            "Segmentação gerada normalmente. Compare visualmente a máscara prevista com a máscara real e a sobreposição à esquerda."
+        )
 
-    # Métricas DESTA imagem (quando a máscara real é carregada)
+    # Métricas DESTA imagem (quando existe máscara real)
     g, aviso_gt = preparar_gt(gt, mask.shape)
     aviso_html = f'<div class="aviso">⚠️ {aviso_gt}</div>' if aviso_gt else ""
     d_img = None if g is None else dice(g, mask)
     i_img = None if g is None else iou(g, mask)
     hd95_img, hdmax_img = (None, None) if g is None else hausdorff(g, mask)
-    sub_img = "vs máscara real" if g is not None else "carregue a máscara real"
+    err_img = None if g is None else erro_rel_area(g, mask)
+
+    sub_img = "vs máscara real" if g is not None else "sem máscara real"
     hd95_txt = "—" if hd95_img is None else f"{hd95_img:.1f} px"
     hd95_sub = f"HD máx: {hdmax_img:.1f} px" if hdmax_img is not None else sub_img
+    err_txt = "—" if err_img is None else f"{err_img:.1f}%"
+    err_sub = ("sobre-estimação" if mask.sum() > g.sum() else "sub-estimação") if g is not None else sub_img
 
-    # mDice/mIoU do modelo no conjunto de teste
-    md, mi = metricas_modelo(modelo, prompt)
-    sub_mod = "média no conjunto de teste" if md is not None else "não encontrado no ranking"
+    # Referência global do modelo no conjunto de teste (recolhida por omissão)
+    md, mi, ma = metricas_modelo(modelo, prompt)
+    sub_mod = "média no teste" if md is not None else "não encontrado"
+    ma_txt = "—" if ma is None else f"{ma:.1f}%"
 
     tempo_txt = f"{tempo:.2f} s"
-    tempo_sub = "por imagem" if e_unet else "por imagem (inclui o encoder na 1.ª vez)"
+    tempo_sub = "por imagem" if e_unet else "incl. encoder 1.ª vez"
 
     html = f"""
     <div style="margin-bottom:4px">{estado}</div>{aviso_html}
     <div class="seccao">Segmentação</div>
-    <div class="grelha">
-      {cartao("Área estimada", f"{pct:.1f}%", f"{px:,} píxeis".replace(",", " "))}
-      {cartao("Estabilidade", estab_txt, estab_sub)}
-      {cartao("Tempo", tempo_txt, tempo_sub)}
-      {cartao("Modelo", nome, sub_modelo)}
+    <div class="grelha4">
+      {cartao("Área estimada", f"{pct:.1f}%", f"{px:,} px".replace(",", " "), TIPS["area"])}
+      {cartao("Estabilidade", estab_txt, estab_sub, TIPS["estab"])}
+      {cartao("Tempo", tempo_txt, tempo_sub, TIPS["tempo"])}
+      {cartao("Modelo", nome, sub_modelo, TIPS["modelo"])}
     </div>
     <div class="seccao">Qualidade (esta imagem)</div>
-    <div class="grelha3">
-      {cartao("Dice", fmt(d_img), sub_img)}
-      {cartao("IoU", fmt(i_img), sub_img)}
-      {cartao("HD95", hd95_txt, hd95_sub)}
+    <div class="grelha4">
+      {cartao("Dice", fmt(d_img), sub_img, TIPS["dice"])}
+      {cartao("IoU", fmt(i_img), sub_img, TIPS["iou"])}
+      {cartao("HD95", hd95_txt, hd95_sub, TIPS["hd95"])}
+      {cartao("Erro Rel. Área", err_txt, err_sub, TIPS["erro_area"])}
     </div>
-    <div class="seccao">Referência do modelo (teste)</div>
-    <div class="grelha">
-      {cartao("mDice (modelo)", fmt(md), sub_mod)}
-      {cartao("mIoU (modelo)", fmt(mi), sub_mod)}
-    </div>"""
-    return sobrepor(img, mask), html
+    <details class="ref-box">
+      <summary>📊 Desempenho global deste modelo no conjunto de teste (mDice, mIoU, Erro Área)</summary>
+      <div class="grelha3">
+        {cartao("mDice (teste)", fmt(md), sub_mod, TIPS["mdice"])}
+        {cartao("mIoU (teste)", fmt(mi), sub_mod, TIPS["miou"])}
+        {cartao("Erro Rel. Área", ma_txt, sub_mod, TIPS["m_erro_area"])}
+      </div>
+    </details>"""
+
+    img_prev = sobrepor(img, mask)
+    img_comp = sobrepor_comparacao(img, mask, g)
+    return img_prev, img_comp, html
 
 
 def ao_clicar(imagem, modo, modelo, canto, gt, evt: gr.SelectData):
     if imagem is None:
-        return None, msg("⬆️ Carregue uma imagem primeiro."), None
+        return None, None, msg("⬆️ Escolha uma imagem de teste primeiro."), None
     img = imagem[..., :3]
 
     x, y = evt.index
     if not precisa_prompt(modelo):
-        return None, dica(modelo), None
+        return None, None, dica(modelo), None
 
     if modo.startswith("Ponto"):
-        return (*resultado(img, {"ponto": (x, y)}, modelo, gt), None)
+        out_prev, out_comp, html = resultado(img, {"ponto": (x, y)}, modelo, gt)
+        return out_prev, out_comp, html, None
 
     if canto is None:
-        return marcar(img, (x, y)), msg("Canto 1 registado. Clique no canto oposto."), (x, y)
+        return marcar(img, (x, y)), None, msg("Canto 1 registado. Clique no canto oposto."), (x, y)
 
     x0, y0 = canto
     caixa = (min(x0, x), min(y0, y), max(x0, x), max(y0, y))
-    return (*resultado(img, {"caixa": caixa}, modelo, gt), None)
+    out_prev, out_comp, html = resultado(img, {"caixa": caixa}, modelo, gt)
+    return out_prev, out_comp, html, None
 
 
 def sem_prompt(imagem, modelo, gt):
     if imagem is None:
-        return None, msg("⬆️ Carregue uma imagem primeiro.")
+        return None, None, msg("⬆️ Escolha uma imagem de teste primeiro.")
     return resultado(imagem[..., :3], {"auto": True}, modelo, gt)
+
+
+def ao_selecionar_teste(etiqueta):
+    if not etiqueta:
+        return None, None, None, None, ESTADO_INICIAL, None
+    img, gt = carregar_imagem_teste(etiqueta)
+    return img, gt, None, None, ESTADO_INICIAL, None
 
 
 # --------------------------------------------------------------------------- #
@@ -262,42 +454,105 @@ def sem_prompt(imagem, modelo, gt):
 GRADIO6 = "theme" in inspect.signature(gr.Blocks.launch).parameters
 ESTILO = dict(theme=TEMA, css=CSS)
 
-with gr.Blocks(title="Segmentação de Pólipos", **({} if GRADIO6 else ESTILO)) as demo:
+NOMES_TESTE = list(listar_imagens_teste().keys())
+PRIMEIRA = NOMES_TESTE[0] if NOMES_TESTE else None
+IMG_INICIAL, GT_INICIAL = carregar_imagem_teste(PRIMEIRA) if PRIMEIRA else (None, None)
+
+with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRADIO6 else ESTILO)) as demo:
     gr.HTML(HERO)
-    gr.HTML(AVISO)
     canto = gr.State(None)
 
-    with gr.Row(equal_height=False):
-        with gr.Column(scale=1):
-            imagem_entrada = gr.Image(label="Imagem de colonoscopia (clique para marcar o pólipo)",
-                                      type="numpy", sources=["upload"], height=360)
-            mascara_real = gr.Image(label="Máscara real / Ground Truth (opcional: calcula Dice, IoU e HD95)",
-                                    type="numpy", sources=["upload"], height=160)
-            modelo = gr.Radio(MODELOS, value="SAM", label="Modelo")
-            modo = gr.Radio(MODOS, value=MODOS[0], label="Tipo de prompt (SAM e SAM 2)")
-            aviso_modo = gr.HTML(dica("SAM"))
-            with gr.Row():
-                btn_seg = gr.Button("Segmentar", variant="primary", scale=3, visible=False)
-                btn_limpar = gr.ClearButton(value="Limpar", scale=1)
+    # Barra superior de controlos numa única linha
+    with gr.Row(equal_height=True):
+        seletor_teste = gr.Dropdown(
+            choices=NOMES_TESTE,
+            value=PRIMEIRA,
+            label=f"Imagem de teste ({len(NOMES_TESTE)} disponíveis)",
+            scale=4,
+        )
+        modelo = gr.Dropdown(
+            choices=MODELOS,
+            value="SAM 2 afinado",
+            label="Modelo",
+            scale=3,
+        )
+        modo = gr.Radio(
+            MODOS,
+            value=MODOS[1],
+            label="Tipo de prompt",
+            scale=3,
+        )
+        btn_seg = gr.Button("Segmentar", variant="primary", visible=False, scale=2)
+        btn_limpar = gr.Button("Limpar", scale=1)
 
-        with gr.Column(scale=1):
-            imagem_saida = gr.Image(label="Máscara sobreposta", interactive=False, height=360)
+    aviso_modo = gr.HTML(dica("SAM 2 afinado"))
+
+    # Linha 1: Imagem de colonoscopia (esquerda) lado a lado com Imagem + Máscara prevista (direita)
+    with gr.Row(equal_height=True):
+        imagem_entrada = gr.Image(
+            value=IMG_INICIAL,
+            label="Imagem de colonoscopia (clique para marcar o pólipo)",
+            type="numpy",
+            sources=[],
+            interactive=False,
+            height=320,
+        )
+        imagem_saida = gr.Image(
+            label="Imagem com máscara prevista",
+            interactive=False,
+            height=320,
+        )
+
+    # Linha 2: Máscara real + Sobreposição (esquerda) | Métricas compactas em 2 linhas de 4 cartões (direita)
+    with gr.Row(equal_height=False):
+        with gr.Column(scale=5):
+            with gr.Row(equal_height=True):
+                mascara_real = gr.Image(
+                    value=GT_INICIAL,
+                    label="Máscara real (Ground Truth)",
+                    type="numpy",
+                    sources=[],
+                    interactive=False,
+                    height=220,
+                )
+                imagem_comparacao = gr.Image(
+                    label="Sobreposição: Prevista vs Real",
+                    interactive=False,
+                    height=220,
+                )
+            gr.HTML(LEGENDA_COMP)
+
+        with gr.Column(scale=6):
             resultados = gr.HTML(ESTADO_INICIAL)
 
     gr.HTML(RODAPE)
 
-    imagem_entrada.select(ao_clicar, [imagem_entrada, modo, modelo, canto, mascara_real],
-                          [imagem_saida, resultados, canto])
-    btn_seg.click(sem_prompt, [imagem_entrada, modelo, mascara_real], [imagem_saida, resultados])
+    seletor_teste.change(
+        ao_selecionar_teste,
+        [seletor_teste],
+        [imagem_entrada, mascara_real, imagem_saida, imagem_comparacao, resultados, canto],
+    )
+    imagem_entrada.select(
+        ao_clicar,
+        [imagem_entrada, modo, modelo, canto, mascara_real],
+        [imagem_saida, imagem_comparacao, resultados, canto],
+    )
+    btn_seg.click(
+        sem_prompt,
+        [imagem_entrada, modelo, mascara_real],
+        [imagem_saida, imagem_comparacao, resultados],
+    )
 
     def ao_mudar_modelo(m):
         p = precisa_prompt(m)
         return gr.update(visible=p), gr.update(visible=not p), dica(m), None
 
     modelo.change(ao_mudar_modelo, modelo, [modo, btn_seg, aviso_modo, canto])
-    btn_limpar.add([imagem_entrada, mascara_real, imagem_saida])
-    btn_limpar.click(lambda: (ESTADO_INICIAL, None), None, [resultados, canto])
-    imagem_entrada.upload(lambda: None, None, canto)
+    btn_limpar.click(
+        lambda: (None, None, ESTADO_INICIAL, None),
+        None,
+        [imagem_saida, imagem_comparacao, resultados, canto],
+    )
     modo.change(lambda: None, None, canto)
 
 

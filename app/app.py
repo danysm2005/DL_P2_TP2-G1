@@ -1,11 +1,15 @@
-# gradio: U-Net, SAM e SAM 2 (com e sem afinação), layout compacto a ecrã inteiro, Prevista vs Real e tooltips
+
+# gradio: U-Net, SAM e SAM 2 (com e sem afinação), layout compacto a ecrã inteiro, upload externo, Prevista vs Real e tooltips
+import argparse
 import inspect
+import os
 import sys
 import time
 from pathlib import Path
 
 import gradio as gr
 import numpy as np
+from PIL import Image
 from scipy.ndimage import distance_transform_edt
 
 # app/app.py -> a raiz do projeto (pasta onde está src/) é o pai da pasta app/
@@ -15,7 +19,7 @@ except NameError:
     RAIZ = Path("/content/drive/MyDrive/P2_app")
 sys.path.insert(0, str(RAIZ))
 
-from app.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
+from src.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
                             listar_imagens_teste, metricas_modelo, modelos_simulados,
                             pre_carregar, predict)
 
@@ -119,7 +123,7 @@ HERO = """
 <div class="topo">
   <div>
     <h1>🩺 Segmentação de Pólipos (Colonoscopia)</h1>
-    <div class="sub-topo">Apenas imagens do conjunto de teste (nunca vistas no treino) · Passe o rato sobre qualquer métrica para ver a explicação</div>
+    <div class="sub-topo">Escolha uma imagem do conjunto de teste ou carregue uma nova imagem · Passe o rato sobre qualquer métrica para ver a explicação</div>
   </div>
   <div class="topo-aviso">⚠️ Protótipo académico — apoio à decisão; não usar para decisões clínicas reais</div>
 </div>
@@ -206,8 +210,8 @@ def precisa_prompt(modelo):
 
 def dica(modelo):
     if precisa_prompt(modelo):
-        return '<div class="dica">👆 Clique no pólipo (ou nos dois cantos de uma caixa) na imagem de colonoscopia à esquerda.</div>'
-    return '<div class="dica">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste e clique em <b>«Segmentar»</b>.</div>'
+        return '<div class="dica">👆 Clique no pólipo (ou nos dois cantos de uma caixa) na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
+    return '<div class="dica">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste ou clique em <b>«📤 Carregar imagem»</b> e depois em <b>«Segmentar»</b>.</div>'
 
 
 def dice(a, b, eps=1e-7):
@@ -255,7 +259,6 @@ def preparar_gt(gt, forma):
     if g.shape != tuple(forma):
         if abs((g.shape[1] / g.shape[0]) / (forma[1] / forma[0]) - 1) > 0.02:
             aviso = "A máscara tem proporções diferentes da imagem: confirme que é a máscara desta imagem."
-        from PIL import Image
         g = np.array(Image.fromarray(g.astype(np.uint8)).resize((forma[1], forma[0]), Image.NEAREST))
     gb = g > (0 if g.max() <= 1 else 127)
     if not gb.any():
@@ -415,7 +418,7 @@ def resultado(img, prompt, modelo, gt=None):
 
 def ao_clicar(imagem, modo, modelo, canto, gt, evt: gr.SelectData):
     if imagem is None:
-        return None, None, msg("⬆️ Escolha uma imagem de teste primeiro."), None
+        return None, None, msg("⬆️ Escolha uma imagem de teste ou clique em «📤 Carregar imagem» primeiro."), None
     img = imagem[..., :3]
 
     x, y = evt.index
@@ -437,7 +440,7 @@ def ao_clicar(imagem, modo, modelo, canto, gt, evt: gr.SelectData):
 
 def sem_prompt(imagem, modelo, gt):
     if imagem is None:
-        return None, None, msg("⬆️ Escolha uma imagem de teste primeiro.")
+        return None, None, msg("⬆️ Escolha uma imagem de teste ou clique em «📤 Carregar imagem» primeiro.")
     return resultado(imagem[..., :3], {"auto": True}, modelo, gt)
 
 
@@ -446,6 +449,20 @@ def ao_selecionar_teste(etiqueta):
         return None, None, None, None, ESTADO_INICIAL, None
     img, gt = carregar_imagem_teste(etiqueta)
     return img, gt, None, None, ESTADO_INICIAL, None
+
+
+def ao_upload_externo(ficheiro):
+    """Carrega uma imagem externa escolhida no botão 'Carregar imagem'."""
+    if ficheiro is None:
+        return gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), gr.update(), None
+    caminho = getattr(ficheiro, "name", ficheiro)
+    img = np.array(Image.open(caminho).convert("RGB"))
+    return None, img, None, None, None, ESTADO_INICIAL, None
+
+
+def ao_carregar_nova_imagem():
+    # Ao largar/limpar imagem diretamente no gr.Image, limpa o seletor de teste e a máscara antiga
+    return None, None, None, None, ESTADO_INICIAL, None
 
 
 # --------------------------------------------------------------------------- #
@@ -468,13 +485,19 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             choices=NOMES_TESTE,
             value=PRIMEIRA,
             label=f"Imagem de teste ({len(NOMES_TESTE)} disponíveis)",
-            scale=4,
+            scale=3,
+        )
+        btn_upload = gr.UploadButton(
+            "📤 Carregar imagem",
+            file_types=["image"],
+            variant="secondary",
+            scale=2,
         )
         modelo = gr.Dropdown(
             choices=MODELOS,
             value="SAM 2 afinado",
             label="Modelo",
-            scale=3,
+            scale=2,
         )
         modo = gr.Radio(
             MODOS,
@@ -493,8 +516,8 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             value=IMG_INICIAL,
             label="Imagem de colonoscopia (clique para marcar o pólipo)",
             type="numpy",
-            sources=[],
-            interactive=False,
+            sources=["upload"],
+            interactive=True,
             height=320,
         )
         imagem_saida = gr.Image(
@@ -509,10 +532,10 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             with gr.Row(equal_height=True):
                 mascara_real = gr.Image(
                     value=GT_INICIAL,
-                    label="Máscara real (Ground Truth)",
+                    label="Máscara real / Ground Truth (opcional em novas imagens)",
                     type="numpy",
-                    sources=[],
-                    interactive=False,
+                    sources=["upload"],
+                    interactive=True,
                     height=220,
                 )
                 imagem_comparacao = gr.Image(
@@ -527,10 +550,25 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
 
     gr.HTML(RODAPE)
 
-    seletor_teste.change(
+    seletor_teste.input(
         ao_selecionar_teste,
         [seletor_teste],
         [imagem_entrada, mascara_real, imagem_saida, imagem_comparacao, resultados, canto],
+    )
+    btn_upload.upload(
+        ao_upload_externo,
+        [btn_upload],
+        [seletor_teste, imagem_entrada, mascara_real, imagem_saida, imagem_comparacao, resultados, canto],
+    )
+    imagem_entrada.upload(
+        ao_carregar_nova_imagem,
+        None,
+        [seletor_teste, mascara_real, imagem_saida, imagem_comparacao, resultados, canto],
+    )
+    imagem_entrada.clear(
+        ao_carregar_nova_imagem,
+        None,
+        [seletor_teste, mascara_real, imagem_saida, imagem_comparacao, resultados, canto],
     )
     imagem_entrada.select(
         ao_clicar,
@@ -557,5 +595,20 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Interface de segmentação de pólipos (Gradio)")
+    parser.add_argument(
+        "--share",
+        action="store_true",
+        default=os.environ.get("GRADIO_SHARE", "0").lower() in ("1", "true", "yes"),
+        help="Abrir link público Gradio (desligado por omissão).",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("GRADIO_SERVER_PORT", "7860")),
+        help="Porta local (por omissão: 7860).",
+    )
+    args = parser.parse_args()
+
     pre_carregar()
-    demo.launch(share=True, **(ESTILO if GRADIO6 else {}))
+    demo.launch(share=args.share, server_port=args.port, **(ESTILO if GRADIO6 else {}))

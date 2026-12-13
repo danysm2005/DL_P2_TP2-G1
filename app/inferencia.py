@@ -1,3 +1,4 @@
+
 """Inferência para a interface: U-Net, SAM e SAM 2, cada um com e sem afinação.
 
 Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
@@ -14,8 +15,10 @@ os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
 from pathlib import Path
 import numpy as np
 
-BASE = Path(os.environ.get("P2_BASE", "/content/drive/MyDrive/P2_unet"))
-LOCAIS_BASE = [BASE, Path("/content")]
+_RAIZ_PROJETO = Path(__file__).resolve().parents[1]
+_DRIVE_DEFAULT = Path("/content/drive/MyDrive/P2_unet")
+BASE = Path(os.environ.get("P2_BASE", str(_DRIVE_DEFAULT if _DRIVE_DEFAULT.exists() else _RAIZ_PROJETO)))
+LOCAIS_BASE = [BASE, _RAIZ_PROJETO, Path("/content")]
 DIR_AFINADOS = BASE / "runs_SAMfine"
 IMG_UNET = (352, 352)
 EXTS_IMG = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
@@ -31,6 +34,11 @@ _CHAVES = {
 
 _cache, _imagem_atual, _simulados, _detalhes, _estado = {}, {}, set(), {}, {}
 
+_RE_PARTICAO_EXCLUIDA = re.compile(
+    r"^(?:train(?:ing)?|treino|val|valid(?:ation|acao|ação)?)(?:[_\-\s].*)?$"
+    r"|^.*[_\-\s](?:train(?:ing)?|treino|val|valid(?:ation|acao|ação)?)$"
+)
+
 
 def modelos_simulados():
     return set(_simulados)
@@ -42,11 +50,20 @@ def detalhe_modelo(modelo):
 
 
 # --------------------------------------------------------------------------- #
-# Imagens do conjunto de TESTE (impede uso acidental de imagens de treino)
+# Imagens do conjunto de TESTE (olha apenas para o nome da partição)
 # --------------------------------------------------------------------------- #
-def _eh_treino_ou_val(caminho):
-    partes = [p.lower() for p in Path(caminho).parts]
-    return any(re.search(r"train|treino|\bval\b|valid", p) for p in partes)
+def _eh_treino_ou_val(caminho, raiz=None):
+    """Verifica apenas nomes de pastas de partição dentro da raiz (nunca pastas acima)."""
+    p = Path(caminho)
+    if raiz is not None:
+        try:
+            rel = p.relative_to(raiz)
+            partes = rel.parts if p.is_dir() else rel.parent.parts
+        except ValueError:
+            partes = (p.name,) if p.is_dir() else (p.parent.name,)
+    else:
+        partes = (p.name,) if p.is_dir() else (p.parent.name,)
+    return any(_RE_PARTICAO_EXCLUIDA.match(parte.lower()) for parte in partes)
 
 
 def _achar_mascara(img_path, pastas_mascaras):
@@ -108,14 +125,23 @@ def listar_imagens_teste():
         return _estado["teste"]
 
     pares = {}
-    pastas_mascaras = [p for p in BASE.rglob("*") if p.is_dir() and re.search(r"mask|ground.?truth|\bgt\b", p.name.lower())]
+    raizes_busca = []
+    if os.environ.get("P2_TEST_DIR"):
+        raizes_busca.append(Path(os.environ["P2_TEST_DIR"]))
+    raizes_busca.append(BASE)
 
-    def _registar(origem, img_p):
+    pastas_mascaras = [
+        p for r in raizes_busca if r.exists()
+        for p in r.rglob("*")
+        if p.is_dir() and re.search(r"mask|ground.?truth|\bgt\b|mascara", p.name.lower())
+    ]
+
+    def _registar(origem, img_p, raiz):
         if not img_p.is_file() or img_p.suffix.lower() not in EXTS_IMG:
             return
-        if _eh_treino_ou_val(img_p):
+        if _eh_treino_ou_val(img_p, raiz=raiz):
             return
-        if re.search(r"mask|ground.?truth", img_p.parent.name.lower()):
+        if re.search(r"mask|ground.?truth|mascara", img_p.parent.name.lower()):
             return
         etiqueta = f"[{origem}] {img_p.name}"
         if etiqueta not in pares:
@@ -126,13 +152,13 @@ def listar_imagens_teste():
         d = Path(os.environ["P2_TEST_DIR"])
         if d.exists():
             for p in sorted(d.rglob("*")):
-                _registar("Teste", p)
+                _registar("Teste", p, raiz=d)
 
     # 2. Ficheiros de lista de split de teste (*test*.txt / .csv / .json)
     if not pares and BASE.exists():
         todas_imgs = {}
         for p in BASE.rglob("*"):
-            if p.is_file() and p.suffix.lower() in EXTS_IMG and not re.search(r"mask|ground.?truth", p.parent.name.lower()):
+            if p.is_file() and p.suffix.lower() in EXTS_IMG and not re.search(r"mask|ground.?truth|mascara", p.parent.name.lower()):
                 todas_imgs.setdefault(p.stem, p)
 
         for padrao in ("*test*.txt", "*test*.csv", "*test*.json", "*/*test*.txt", "*/*test*.csv", "*/*test*.json", "splits*.json"):
@@ -142,7 +168,7 @@ def listar_imagens_teste():
                 ids = _ler_ids_ficheiro_teste(f)
                 for stem in ids:
                     if stem in todas_imgs:
-                        _registar(f.stem, todas_imgs[stem])
+                        _registar(f.stem, todas_imgs[stem], raiz=BASE)
                 if pares:
                     break
             if pares:
@@ -151,12 +177,12 @@ def listar_imagens_teste():
     # 3. Pastas explicitamente de teste ou teste externo (ex.: test/, teste/, CVC-ClinicDB/)
     if not pares and BASE.exists():
         for d in sorted(BASE.rglob("*")):
-            if not d.is_dir() or _eh_treino_ou_val(d):
+            if not d.is_dir() or _eh_treino_ou_val(d, raiz=BASE):
                 continue
             nome_l = d.name.lower()
-            if re.search(r"\btest\b|\bteste\b|test_images|cvc", nome_l) and not re.search(r"mask|ground.?truth", nome_l):
+            if re.search(r"\btest\b|\bteste\b|test_images|cvc", nome_l) and not re.search(r"mask|ground.?truth|mascara", nome_l):
                 for p in sorted(d.rglob("*")):
-                    _registar(d.name, p)
+                    _registar(d.name, p, raiz=BASE)
 
     pares = dict(sorted(pares.items()))
     _estado["teste"] = pares
@@ -165,7 +191,7 @@ def listar_imagens_teste():
         print(f"[inferencia] imagens de TESTE carregadas: {len(pares)} ({com_gt} com máscara real)")
     else:
         print(f"[inferencia] AVISO: nenhuma pasta/lista de TESTE encontrada em {BASE}. "
-              "Defina P2_TEST_DIR com a pasta das imagens de teste.")
+              "Defina P2_TEST_DIR com a pasta das imagens de teste ou carregue uma imagem na interface.")
     return pares
 
 
@@ -357,6 +383,7 @@ def _get(chave):
 
 
 def pre_carregar():
+    print(f"[inferencia] P2_BASE = {BASE}")
     print("[inferencia] checkpoints afinados encontrados:", [str(p.relative_to(BASE)) for p in _checkpoints_afinados()] or "nenhum")
     for k in _CARREGADORES:
         _get(k)
@@ -429,7 +456,10 @@ def _ler_ranking(diagnostico=False):
     if "df" not in _estado:
         cands = [
             BASE / "resultados_finais_relatorio" / "tabela_global_3seeds.csv",
+            BASE / "runs" / "tabela_global_3seeds.csv",
+            BASE / "tabela_global_3seeds.csv",
             BASE / "ranking_modelos.csv",
+            _RAIZ_PROJETO / "runs" / "tabela_global_3seeds.csv",
         ]
         df = None
         for p in cands:

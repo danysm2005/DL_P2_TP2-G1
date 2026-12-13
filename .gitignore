@@ -4,7 +4,9 @@ data/*
 !data/resolucoes.csv
 
 # Resultados de execução (logs, checkpoints, máscaras previstas)
-runs/
+runs/*
+!runs/tabela_global_3seeds.csv
+runs_SAMfine/
 
 # Modelos e pesos
 *.pt

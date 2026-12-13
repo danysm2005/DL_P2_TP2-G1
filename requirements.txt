@@ -1,31 +1,29 @@
-# Dependências do projeto 
-
-# Testado no Google Colab (GPU T4). Para fixar versões, correr `pip freeze` na sessão onde o projeto correu.
-numpy
-pandas
-scipy
-matplotlib
-openpyxl
-pyyaml
-opencv-python-headless
-albumentations
-huggingface_hub
+# Dependências do projeto (versões fixas)
+numpy==2.4.6
+pandas==2.2.3
+scipy==1.16.3
+pillow==13.0.0
+matplotlib==3.10.0
+openpyxl==3.1.5
+pyyaml==6.0.4
+opencv-python-headless==5.1.0.95
+albumentations==2.0.8
+huggingface-hub==1.33.0
 
 # U-Net (Keras 2 via tf-keras; definir TF_USE_LEGACY_KERAS=1 antes de importar o tensorflow)
-tensorflow
-tf-keras
-image-classifiers
+tensorflow==2.21.0
+tf-keras==2.21.0
+image-classifiers==1.0.0
 
 # SAM e SAM 2
-torch
-torchvision
-segment-anything
+torch==2.14.1
+torchvision==0.29.1
+segment-anything==1.0
+hydra-core==1.3.8
+iopath==0.1.10
 
-# SAM 2 não está no PyPI; nos notebooks instala-se com: pip install --no-deps git+https://github.com/facebookresearch/sam2.git
-git+https://github.com/facebookresearch/sam2.git
-hydra-core
-iopath
+# SAM 2 — instalar a seguir (com o torch já instalado):
+# SAM2_BUILD_CUDA=0 pip install --no-build-isolation --no-deps git+https://github.com/facebookresearch/sam2.git
 
 # Aplicação
-gradio
-
+gradio==6.33.0

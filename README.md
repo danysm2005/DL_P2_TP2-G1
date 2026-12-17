@@ -110,7 +110,7 @@ Os prompts de caixa e de ponto vêm da máscara real (oráculo): são um limite 
 
 | Papel | Responsável por | Elemento |
 |---|---|---|
-| A1 Dados | Divisões, CVC-ClinicDB, `PROTOCOLO.md`, `resultados.csv`| Eliana Monteiro |
+| A1 Dados | Divisões, CVC-ClinicDB, `PROTOCOLO.md`, `todos_resultados_consolidados.csv`| Eliana Monteiro |
 | A2 Modelos | U-Net com encoder pré-treinado, 3 seeds, threshold na validação | Daniel Moreira |
 | A3 Porta-voz | SAM e SAM 2 com prompts de ponto e caixa, oráculo e jitter; seminário | Sara Costa |
 | A4 Aplicação | Interface (Gradio/Streamlit) e integração do modelo | José Peixoto |

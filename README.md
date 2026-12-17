@@ -61,7 +61,7 @@ DL_P2_TP2-G1/
   notebooks/       # 1_unet_sam_analise.py, 2_jitter.py, 3_cvc.py (exportados do Colab)
   runs/            # logs, checkpoints e máscaras previstas; fora do git
   app/             # app.py (interface Gradio: imagem + clique/caixa -> máscara + área), inferencia.py
-  paper/           # resultados.csv, figuras/ e tabelas/ com os resultados finais
+  paper/           # todos_resultados_consolidados.csv, figuras/ e tabelas/ com os resultados finais
   requirements.txt
 ```
 

@@ -241,7 +241,7 @@
 - O Claude **escreveu código** (U-Net, avaliação, SAM zero-shot e afinação), mas **não o executou com os dados nem com os pesos**: só correu verificações de sintaxe. Nenhum resultado experimental do projeto foi produzido pela IA.
 - Afirmações da IA sem fonte ou obtidas na web (Dice esperado com caixa oráculo, hiperparâmetros, licença, valores SHA256) devem ser verificadas antes de entrarem no relatório.
 - As decisões finais sobre protocolo, código e conteúdo submetido são da responsabilidade do grupo.
-- Os valores do protocolo e das tabelas vêm dos ficheiros de resultados (`paper/resultados.csv`), não de descrições da IA.
+- Os valores do protocolo e das tabelas vêm dos ficheiros de resultados (`paper/todos_resultados_consolidados.csv`), não de descrições da IA.
 
 ---
 

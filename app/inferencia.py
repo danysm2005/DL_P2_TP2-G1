@@ -20,9 +20,10 @@ import numpy as np
 # --------------------------------------------------------------------------- #
 # Configuração do GitHub Release (substitui o Google Drive)
 # --------------------------------------------------------------------------- #
-GITHUB_REPO = os.environ.get("P2_GITHUB_REPO", "TEU_UTILIZADOR/DL_P2_TP2-G1")
+GITHUB_REPO = os.environ.get("P2_GITHUB_REPO", "danysm2005/DL_P2_TP2-G1")
 GITHUB_TAG = os.environ.get("P2_GITHUB_TAG", "1.0-modelos")
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")  # opcional (só se o repo for privado)
+ASSETS_FALLBACK = ["pesos_modelos.zip"]            # fallback direto se a API atingir limite no Colab
 
 _RAIZ_PROJETO = Path(__file__).resolve().parents[1]
 BASE = Path(os.environ.get("P2_BASE", str(_RAIZ_PROJETO / "assets_release")))
@@ -62,16 +63,6 @@ class _RedirectSemAuth(urllib.request.HTTPRedirectHandler):
             novo.remove_header("Authorization")
             novo.remove_header("Accept")
         return novo
-
-
-def _detetar_repo_git():
-    """Deteta 'utilizador/repositorio' a partir de .git/config após git clone."""
-    cfg = _RAIZ_PROJETO / ".git" / "config"
-    if not cfg.exists():
-        return None
-    txt = cfg.read_text(encoding="utf-8", errors="ignore")
-    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?\s*$", txt, re.MULTILINE)
-    return m.group(1) if m else None
 
 
 def _headers_github(accept="application/vnd.github+json"):
@@ -138,40 +129,43 @@ def garantir_release():
     if os.environ.get("P2_SKIP_RELEASE", "0").lower() in ("1", "true", "yes"):
         return
 
-    repo = GITHUB_REPO
-    if not repo or "TEU_UTILIZADOR" in repo:
-        repo = _detetar_repo_git() or ""
-
-    if not repo:
-        print(
-            "[release] AVISO: GITHUB_REPO não configurado. "
-            "Substitua TEU_UTILIZADOR em app/inferencia.py ou defina P2_GITHUB_REPO='user/DL_P2_TP2-G1'."
-        )
-        return
-
     BASE.mkdir(parents=True, exist_ok=True)
     endpoint = (
-        f"https://api.github.com/repos/{repo}/releases/latest"
+        f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
         if GITHUB_TAG == "latest"
-        else f"https://api.github.com/repos/{repo}/releases/tags/{GITHUB_TAG}"
+        else f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/{GITHUB_TAG}"
     )
 
+    assets = []
+    usar_api = bool(GITHUB_TOKEN)
     try:
         req = urllib.request.Request(endpoint, headers=_headers_github())
         with urllib.request.urlopen(req, timeout=30) as resp:
             release = json.loads(resp.read().decode("utf-8"))
+        tag = release.get("tag_name", GITHUB_TAG)
+        assets = release.get("assets", [])
+        print(f"[release] Release {GITHUB_REPO}@{tag}: {len(assets)} asset(s) encontrado(s)")
     except Exception as e:
         print(
-            f"[release] AVISO: não foi possível consultar {endpoint} ({type(e).__name__}: {e}). "
-            f"A usar ficheiros locais em {BASE}."
+            f"[release] AVISO: falha na API ({type(e).__name__}: {e}). "
+            f"A usar download direto da tag {GITHUB_TAG}..."
         )
-        return
+        usar_api = False
+        assets = [
+            {
+                "name": nome,
+                "size": None,
+                "id": f"direto-{GITHUB_TAG}",
+                "updated_at": GITHUB_TAG,
+                "browser_download_url": (
+                    f"https://github.com/{GITHUB_REPO}/releases/latest/download/{nome}"
+                    if GITHUB_TAG == "latest"
+                    else f"https://github.com/{GITHUB_REPO}/releases/download/{GITHUB_TAG}/{nome}"
+                ),
+            }
+            for nome in ASSETS_FALLBACK
+        ]
 
-    tag = release.get("tag_name", GITHUB_TAG)
-    assets = release.get("assets", [])
-    print(f"[release] Release {repo}@{tag}: {len(assets)} asset(s) encontrado(s)")
-
-    usar_api = bool(GITHUB_TOKEN)
     for asset in assets:
         nome = asset["name"]
         tamanho = asset.get("size")
@@ -524,7 +518,10 @@ def _carregar_unet():
 
 def _aplicar_pesos(rede, caminho, decoder_attr):
     import torch
-    ck = torch.load(caminho, map_location="cpu")
+    try:
+        ck = torch.load(caminho, map_location="cpu", weights_only=False)
+    except TypeError:
+        ck = torch.load(caminho, map_location="cpu")
     sd = ck.get("state_dict", ck.get("model", ck)) if isinstance(ck, dict) else ck.state_dict()
     alvo = rede if any(k.startswith(decoder_attr + ".") for k in sd) else getattr(rede, decoder_attr)
     alvo.load_state_dict(sd, strict=True)

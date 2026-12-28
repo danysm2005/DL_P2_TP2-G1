@@ -1,4 +1,3 @@
-
 # gradio: U-Net, SAM e SAM 2 (com e sem afinação), layout compacto a ecrã inteiro, upload externo, Prevista vs Real e tooltips
 import argparse
 import inspect
@@ -12,16 +11,21 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import distance_transform_edt
 
-# app/app.py -> a raiz do projeto (pasta onde está src/) é o pai da pasta app/
+# app/app.py -> a raiz do projeto é o pai da pasta app/
 try:
     RAIZ = Path(__file__).resolve().parents[1]
 except NameError:
-    RAIZ = Path("/content/drive/MyDrive/P2_app")
+    RAIZ = Path.cwd()
 sys.path.insert(0, str(RAIZ))
 
-from src.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
-                            listar_imagens_teste, metricas_modelo, modelos_simulados,
-                            pre_carregar, predict)
+try:
+    from app.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
+                                listar_imagens_teste, metricas_modelo, modelos_simulados,
+                                pre_carregar, predict)
+except ImportError:
+    from src.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
+                                listar_imagens_teste, metricas_modelo, modelos_simulados,
+                                pre_carregar, predict)
 
 # --------------------------------------------------------------------------- #
 # Estilo (compacto na vertical + largura total)

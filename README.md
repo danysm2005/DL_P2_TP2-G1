@@ -58,7 +58,7 @@ DL_P2_TP2-G1/
   data/            # fora do git; splits_seed{1,2,3}.json versionados
   src/             # dados.py, sam_prompts.py, sam_finetune.py,
                    # avaliar.py, sam_ft_multi.py, __init__.py
-  notebooks/       # 1_unet_sam_analise.py, 2_jitter.py, 3_cvc.py (exportados do Colab)
+  notebooks/       # 1_unet_sam_analise.py, 2_jitter.py, 3_cvc.py (exportados do Colab), 4_executar_app.ipynb
   runs/            # logs, checkpoints e máscaras previstas; fora do git
   app/             # app.py (interface Gradio: imagem + clique/caixa -> máscara + área), inferencia.py
   paper/           # todos_resultados_consolidados.csv, figuras/ e tabelas/ com os resultados finais
@@ -67,13 +67,40 @@ DL_P2_TP2-G1/
 
 ## 6. Como executar
 
-O código foi corrido no Google Colab (GPU T4), com os dados e os resultados numa pasta `P2_unet` da Google Drive. Os ficheiros em `notebooks/` são exportações do Colab e contêm comandos `!pip` e `drive.mount`: devem ser copiados célula a célula para um Colab, não corridos com `python`.
+### Aplicação interativa (Gradio no Google Colab — sem Google Drive)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/danysm2005/DL_P2_TP2-G1/blob/main/notebooks/4_executar_app.ipynb)
+
+1. Clique no botão **Open in Colab** acima (ou abra um Colab novo com **GPU T4** ativa).
+2. Execute a célula (ou cole o código abaixo) e aguarde 2–3 minutos: os pesos dos 5 modelos e o conjunto de teste **CVC-ClinicDB** são descarregados automaticamente a partir do [GitHub Release `v1.0-modelos`](https://github.com/danysm2005/DL_P2_TP2-G1/releases/tag/v1.0-modelos).
+3. No final, abra o link público `https://....gradio.live` gerado na consola.
+
+```python
+import os
+
+os.chdir("/content")
+!rm -rf /content/DL_P2_TP2-G1
+!git clone [https://github.com/danysm2005/DL_P2_TP2-G1.git](https://github.com/danysm2005/DL_P2_TP2-G1.git) /content/DL_P2_TP2-G1
+!pip install -q gradio segment-anything tf-keras image-classifiers hydra-core iopath
+!SAM2_BUILD_CUDA=0 pip install -q --no-deps git+[https://github.com/facebookresearch/sam2.git](https://github.com/facebookresearch/sam2.git)
+
+os.environ["P2_BASE"] = "/content/assets_release"
+os.environ["P2_GITHUB_REPO"] = "danysm2005/DL_P2_TP2-G1"
+os.environ["P2_GITHUB_TAG"] = "v1.0-modelos"
+
+os.chdir("/content/DL_P2_TP2-G1")
+!python -u -m app.app --share
+```
+
+### Reprodução do treino e avaliação (experiências)
+
+O código de treino foi corrido no Google Colab (GPU T4), com os dados e os resultados numa pasta `P2_unet` da Google Drive. Os ficheiros `.py` em `notebooks/` são exportações do Colab e contêm comandos `!pip` e `drive.mount`: devem ser copiados célula a célula para um Colab, não corridos com `python`.
 
 ```text
 1. Colab novo com GPU. Instalar: pip install -r requirements.txt
 2. Drive: pasta MyDrive/P2_unet com o código de src/, os splits e os dados:
-   - Kvasir-SEG: MyDrive/archive.zip
-   - CVC-ClinicDB: P2_unet/data/cvc-clinicdb/{images,masks}
+  - Kvasir-SEG: MyDrive/archive.zip
+  - CVC-ClinicDB: P2_unet/data/cvc-clinicdb/{images,masks}
 3. Ordem de execução:
    notebooks/1_unet_sam_analise.py   splits, U-Net, SAM zero-shot e afinado, análises e tabelas
    notebooks/2_jitter.py             robustez ao jitter (zero-shot e afinado)
@@ -85,8 +112,8 @@ O código foi corrido no Google Colab (GPU T4), com os dados e os resultados num
 
 **Notas**
 - Seed de treino = seed de divisão: a seed, s, usa `data/splits_seed{s}.json`. Em `runs_UNet/split1_seed{s}`, o «split1» é só parte do nome da pasta.
-- Os pesos (`*.keras`, `*.pt`, `*.pth`) e as probabilidades (`*.npz`) não estão no git; ficam na Drive do grupo.
-- Aplicação: `app/app.py` usa `app/inferencia.py`, que lê os pesos da Drive (variável de ambiente `P2_BASE`).
+- Os pesos (`*.keras`, `*.pt`, `*.pth`), as probabilidades (`*.npz`) e o conjunto de teste `CVC-ClinicDB` não estão no git; ficam disponíveis no [GitHub Release `v1.0-modelos`](https://github.com/danysm2005/DL_P2_TP2-G1/releases/tag/v1.0-modelos).
+- Aplicação: `app/app.py` usa `app/inferencia.py`, que descarrega automaticamente os pesos e o conjunto de teste do GitHub Release (ou lê localmente se a variável de ambiente `P2_BASE` apontar para uma pasta com os ficheiros).
 
 > **Aviso:** apoio à decisão; não substitui a avaliação clínica.
 

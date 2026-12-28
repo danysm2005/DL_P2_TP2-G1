@@ -1,4 +1,3 @@
-
 """Inferência para a interface: U-Net, SAM e SAM 2, cada um com e sem afinação.
 
 Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
@@ -9,17 +8,25 @@ Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
 import json
 import os
 import re
+import tarfile
+import urllib.request
+import zipfile
 
 os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
 
 from pathlib import Path
 import numpy as np
 
+# --------------------------------------------------------------------------- #
+# Configuração do GitHub Release (substitui o Google Drive)
+# --------------------------------------------------------------------------- #
+GITHUB_REPO = os.environ.get("P2_GITHUB_REPO", "TEU_UTILIZADOR/DL_P2_TP2-G1")
+GITHUB_TAG = os.environ.get("P2_GITHUB_TAG", "1.0-modelos")
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")  # opcional (só se o repo for privado)
+
 _RAIZ_PROJETO = Path(__file__).resolve().parents[1]
-_DRIVE_DEFAULT = Path("/content/drive/MyDrive/P2_unet")
-BASE = Path(os.environ.get("P2_BASE", str(_DRIVE_DEFAULT if _DRIVE_DEFAULT.exists() else _RAIZ_PROJETO)))
-LOCAIS_BASE = [BASE, _RAIZ_PROJETO, Path("/content")]
-DIR_AFINADOS = BASE / "runs_SAMfine"
+BASE = Path(os.environ.get("P2_BASE", str(_RAIZ_PROJETO / "assets_release")))
+LOCAIS_BASE = [BASE] if BASE == _RAIZ_PROJETO else [BASE, _RAIZ_PROJETO]
 IMG_UNET = (352, 352)
 EXTS_IMG = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 
@@ -38,6 +45,173 @@ _RE_PARTICAO_EXCLUIDA = re.compile(
     r"^(?:train(?:ing)?|treino|val|valid(?:ation|acao|ação)?)(?:[_\-\s].*)?$"
     r"|^.*[_\-\s](?:train(?:ing)?|treino|val|valid(?:ation|acao|ação)?)$"
 )
+_RE_AFINADO = re.compile(
+    r"(?:^|[_\-/\\])(ft|fine|afin|caixa|box|ponto|point|decoder)",
+    re.IGNORECASE,
+)
+
+
+# --------------------------------------------------------------------------- #
+# Download e cache dos assets do GitHub Release
+# --------------------------------------------------------------------------- #
+class _RedirectSemAuth(urllib.request.HTTPRedirectHandler):
+    """Remove o header Authorization ao seguir redirects para o CDN do GitHub."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        novo = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if novo is not None:
+            novo.remove_header("Authorization")
+            novo.remove_header("Accept")
+        return novo
+
+
+def _detetar_repo_git():
+    """Deteta 'utilizador/repositorio' a partir de .git/config após git clone."""
+    cfg = _RAIZ_PROJETO / ".git" / "config"
+    if not cfg.exists():
+        return None
+    txt = cfg.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?\s*$", txt, re.MULTILINE)
+    return m.group(1) if m else None
+
+
+def _headers_github(accept="application/vnd.github+json"):
+    h = {"User-Agent": "polyp-segmentation-app", "Accept": accept}
+    if GITHUB_TOKEN:
+        h["Authorization"] = f"Bearer {GITHUB_TOKEN}"
+    return h
+
+
+def _descarregar_ficheiro(url, destino, tamanho_esperado=None, usar_api_octet=False):
+    destino = Path(destino)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    if destino.exists() and destino.stat().st_size > 0:
+        if tamanho_esperado is None or destino.stat().st_size == tamanho_esperado:
+            return destino
+
+    tmp = destino.with_suffix(destino.suffix + ".part")
+    accept = "application/octet-stream" if usar_api_octet else "*/*"
+    req = urllib.request.Request(url, headers=_headers_github(accept))
+    opener = urllib.request.build_opener(_RedirectSemAuth())
+
+    print(f"[release] A descarregar {destino.name}...")
+    try:
+        with opener.open(req, timeout=300) as resp, open(tmp, "wb") as f:
+            total = int(resp.headers.get("Content-Length") or tamanho_esperado or 0)
+            lido, ultimo_pct = 0, -10
+            while True:
+                bloco = resp.read(1024 * 1024)  # 1 MB
+                if not bloco:
+                    break
+                f.write(bloco)
+                lido += len(bloco)
+                if total > 0:
+                    pct = int(100 * lido / total)
+                    if pct >= ultimo_pct + 10 or pct == 100:
+                        ultimo_pct = pct
+                        print(f"[release]   {destino.name}: {lido / 1e6:.1f}/{total / 1e6:.1f} MB ({pct}%)")
+        tmp.replace(destino)
+        print(f"[release] Concluído: {destino.name}")
+        return destino
+    except Exception:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+
+
+def _extrair_arquivo(caminho_arq, destino):
+    nome = caminho_arq.name.lower()
+    print(f"[release] A extrair {caminho_arq.name} para {destino}...")
+    if nome.endswith(".zip"):
+        with zipfile.ZipFile(caminho_arq, "r") as zf:
+            zf.extractall(destino)
+    elif nome.endswith((".tar.gz", ".tgz", ".tar")):
+        with tarfile.open(caminho_arq, "r:*") as tf:
+            tf.extractall(destino)
+
+
+def garantir_release():
+    """Descarrega e extrai (uma única vez) os assets do GitHub Release para BASE."""
+    if _estado.get("release_ok"):
+        return
+    _estado["release_ok"] = True
+
+    if os.environ.get("P2_SKIP_RELEASE", "0").lower() in ("1", "true", "yes"):
+        return
+
+    repo = GITHUB_REPO
+    if not repo or "TEU_UTILIZADOR" in repo:
+        repo = _detetar_repo_git() or ""
+
+    if not repo:
+        print(
+            "[release] AVISO: GITHUB_REPO não configurado. "
+            "Substitua TEU_UTILIZADOR em app/inferencia.py ou defina P2_GITHUB_REPO='user/DL_P2_TP2-G1'."
+        )
+        return
+
+    BASE.mkdir(parents=True, exist_ok=True)
+    endpoint = (
+        f"https://api.github.com/repos/{repo}/releases/latest"
+        if GITHUB_TAG == "latest"
+        else f"https://api.github.com/repos/{repo}/releases/tags/{GITHUB_TAG}"
+    )
+
+    try:
+        req = urllib.request.Request(endpoint, headers=_headers_github())
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            release = json.loads(resp.read().decode("utf-8"))
+    except Exception as e:
+        print(
+            f"[release] AVISO: não foi possível consultar {endpoint} ({type(e).__name__}: {e}). "
+            f"A usar ficheiros locais em {BASE}."
+        )
+        return
+
+    tag = release.get("tag_name", GITHUB_TAG)
+    assets = release.get("assets", [])
+    print(f"[release] Release {repo}@{tag}: {len(assets)} asset(s) encontrado(s)")
+
+    usar_api = bool(GITHUB_TOKEN)
+    for asset in assets:
+        nome = asset["name"]
+        tamanho = asset.get("size")
+        url_dl = asset["url"] if usar_api else asset["browser_download_url"]
+        assinatura = f"{asset.get('id')}:{asset.get('updated_at')}:{tamanho}"
+        try:
+            if nome.lower().endswith((".zip", ".tar.gz", ".tgz", ".tar")):
+                marcador = BASE / f".extraido_{nome}"
+                if marcador.exists() and marcador.read_text(encoding="utf-8").strip() == assinatura:
+                    continue
+                arq = _descarregar_ficheiro(url_dl, BASE / nome, tamanho, usar_api_octet=usar_api)
+                _extrair_arquivo(arq, BASE)
+                marcador.write_text(assinatura, encoding="utf-8")
+                arq.unlink(missing_ok=True)
+            else:
+                _descarregar_ficheiro(url_dl, BASE / nome, tamanho, usar_api_octet=usar_api)
+        except Exception as e:
+            print(f"[release] ERRO ao processar '{nome}' ({type(e).__name__}: {e})")
+
+
+def _procurar_ficheiro(nome):
+    """Procura um ficheiro diretamente em LOCAIS_BASE ou em subpastas de BASE."""
+    for pasta in LOCAIS_BASE:
+        p = pasta / nome
+        if p.exists():
+            return p
+    if BASE.exists():
+        cands = sorted(BASE.rglob(nome))
+        if cands:
+            return cands[0]
+    return None
+
+
+def _rel_str(p):
+    for raiz in LOCAIS_BASE:
+        try:
+            return str(p.relative_to(raiz)).lower()
+        except ValueError:
+            pass
+    return p.name.lower()
 
 
 def modelos_simulados():
@@ -53,7 +227,6 @@ def detalhe_modelo(modelo):
 # Imagens do conjunto de TESTE (olha apenas para o nome da partição)
 # --------------------------------------------------------------------------- #
 def _eh_treino_ou_val(caminho, raiz=None):
-    """Verifica apenas nomes de pastas de partição dentro da raiz (nunca pastas acima)."""
     p = Path(caminho)
     if raiz is not None:
         try:
@@ -117,18 +290,19 @@ def _ler_ids_ficheiro_teste(caminho):
 
 
 def listar_imagens_teste():
-    """Devolve dict {etiqueta: (caminho_img, caminho_gt_ou_None)} apenas do conjunto de TESTE.
-
-    Procura automaticamente em P2_TEST_DIR, ficheiros *test*.txt/csv/json ou pastas *test* / CVC*.
-    """
+    """Devolve dict {etiqueta: (caminho_img, caminho_gt_ou_None)} apenas do conjunto de TESTE."""
     if "teste" in _estado:
         return _estado["teste"]
+
+    garantir_release()
 
     pares = {}
     raizes_busca = []
     if os.environ.get("P2_TEST_DIR"):
         raizes_busca.append(Path(os.environ["P2_TEST_DIR"]))
-    raizes_busca.append(BASE)
+    for r in LOCAIS_BASE:
+        if r not in raizes_busca:
+            raizes_busca.append(r)
 
     pastas_mascaras = [
         p for r in raizes_busca if r.exists()
@@ -141,7 +315,7 @@ def listar_imagens_teste():
             return
         if _eh_treino_ou_val(img_p, raiz=raiz):
             return
-        if re.search(r"mask|ground.?truth|mascara", img_p.parent.name.lower()):
+        if re.search(r"mask|ground.?truth|mascara|figuras", img_p.parent.name.lower()):
             return
         etiqueta = f"[{origem}] {img_p.name}"
         if etiqueta not in pares:
@@ -154,35 +328,57 @@ def listar_imagens_teste():
             for p in sorted(d.rglob("*")):
                 _registar("Teste", p, raiz=d)
 
-    # 2. Ficheiros de lista de split de teste (*test*.txt / .csv / .json)
-    if not pares and BASE.exists():
+    # 2. Ficheiros de lista de split de teste (*test*.txt/.csv/.json ou data/splits*.json)
+    if not pares:
         todas_imgs = {}
-        for p in BASE.rglob("*"):
-            if p.is_file() and p.suffix.lower() in EXTS_IMG and not re.search(r"mask|ground.?truth|mascara", p.parent.name.lower()):
-                todas_imgs.setdefault(p.stem, p)
+        for raiz in LOCAIS_BASE:
+            if not raiz.exists():
+                continue
+            for p in raiz.rglob("*"):
+                if (
+                    p.is_file()
+                    and p.suffix.lower() in EXTS_IMG
+                    and not re.search(r"mask|ground.?truth|mascara|figuras", p.parent.name.lower())
+                ):
+                    todas_imgs.setdefault(p.stem, p)
 
-        for padrao in ("*test*.txt", "*test*.csv", "*test*.json", "*/*test*.txt", "*/*test*.csv", "*/*test*.json", "splits*.json"):
-            for f in sorted(BASE.glob(padrao)):
-                if "resultados" in str(f).lower() or "tabela" in f.name.lower():
+        if todas_imgs:
+            padroes = (
+                "*test*.txt", "*test*.csv", "*test*.json",
+                "*/*test*.txt", "*/*test*.csv", "*/*test*.json",
+                "splits*.json", "data/splits*.json",
+            )
+            for raiz in LOCAIS_BASE:
+                if not raiz.exists():
                     continue
-                ids = _ler_ids_ficheiro_teste(f)
-                for stem in ids:
-                    if stem in todas_imgs:
-                        _registar(f.stem, todas_imgs[stem], raiz=BASE)
+                for padrao in padroes:
+                    for f in sorted(raiz.glob(padrao)):
+                        if "resultados" in str(f).lower() or "tabela" in f.name.lower():
+                            continue
+                        for stem in _ler_ids_ficheiro_teste(f):
+                            if stem in todas_imgs:
+                                _registar(f.stem, todas_imgs[stem], raiz=raiz)
+                        if pares:
+                            break
+                    if pares:
+                        break
                 if pares:
                     break
-            if pares:
-                break
 
     # 3. Pastas explicitamente de teste ou teste externo (ex.: test/, teste/, CVC-ClinicDB/)
-    if not pares and BASE.exists():
-        for d in sorted(BASE.rglob("*")):
-            if not d.is_dir() or _eh_treino_ou_val(d, raiz=BASE):
+    if not pares:
+        for raiz in LOCAIS_BASE:
+            if not raiz.exists():
                 continue
-            nome_l = d.name.lower()
-            if re.search(r"\btest\b|\bteste\b|test_images|cvc", nome_l) and not re.search(r"mask|ground.?truth|mascara", nome_l):
-                for p in sorted(d.rglob("*")):
-                    _registar(d.name, p, raiz=BASE)
+            for d in sorted(raiz.rglob("*")):
+                if not d.is_dir() or _eh_treino_ou_val(d, raiz=raiz):
+                    continue
+                nome_l = d.name.lower()
+                if re.search(r"\btest\b|\bteste\b|test_images|cvc", nome_l) and not re.search(r"mask|ground.?truth|mascara", nome_l):
+                    for p in sorted(d.rglob("*")):
+                        _registar(d.name, p, raiz=raiz)
+            if pares:
+                break
 
     pares = dict(sorted(pares.items()))
     _estado["teste"] = pares
@@ -190,8 +386,8 @@ def listar_imagens_teste():
         com_gt = sum(1 for _, m in pares.values() if m is not None)
         print(f"[inferencia] imagens de TESTE carregadas: {len(pares)} ({com_gt} com máscara real)")
     else:
-        print(f"[inferencia] AVISO: nenhuma pasta/lista de TESTE encontrada em {BASE}. "
-              "Defina P2_TEST_DIR com a pasta das imagens de teste ou carregue uma imagem na interface.")
+        print(f"[inferencia] AVISO: nenhuma imagem de TESTE encontrada em {LOCAIS_BASE}. "
+              "Use o botão 'Carregar imagem' na interface ou defina P2_TEST_DIR.")
     return pares
 
 
@@ -210,49 +406,67 @@ def carregar_imagem_teste(etiqueta):
 # --------------------------------------------------------------------------- #
 # Procura de checkpoints
 # --------------------------------------------------------------------------- #
+def _eh_ckpt_afinado(p, raiz=None):
+    try:
+        rel = str(p.relative_to(raiz)) if raiz is not None else p.name
+    except ValueError:
+        rel = p.name
+    if "runs_samfine" in rel.lower():
+        return True
+    return bool(_RE_AFINADO.search(rel))
+
+
 def _escolher_seed_unet():
     """Seed com melhor mDice de VALIDAÇÃO (nunca o teste). UNET_SEED=2 força uma."""
     if os.environ.get("UNET_SEED"):
         return int(os.environ["UNET_SEED"])
-    melhor, seed = -1.0, 1
+    melhor, seed = -1.0, None
     for s in (1, 2, 3):
-        npz, ck = BASE / f"unet_val_seed{s}.npz", BASE / f"unet_seed{s}_final.keras"
-        if npz.exists() and ck.exists():
+        npz = _procurar_ficheiro(f"unet_val_seed{s}.npz")
+        ck = _procurar_ficheiro(f"unet_seed{s}_final.keras")
+        if npz and ck:
             d = float(np.mean(np.load(npz)["dice"]))
             print(f"[inferencia] U-Net seed {s}: mDice validação = {d:.4f}")
             if d > melhor:
                 melhor, seed = d, s
-    return seed
+    if seed is not None:
+        return seed
+    for s in (1, 2, 3):
+        if _procurar_ficheiro(f"unet_seed{s}_final.keras"):
+            return s
+    return 1
 
 
 def _achar_sam_base():
     if os.environ.get("SAM_CKPT"):
         return Path(os.environ["SAM_CKPT"])
-    for pasta in LOCAIS_BASE:
-        p = pasta / "sam_vit_b_01ec64.pth"
-        if p.exists():
-            return p
-    return BASE / "sam_vit_b_01ec64.pth"
+    p = _procurar_ficheiro("sam_vit_b_01ec64.pth")
+    return p if p is not None else BASE / "sam_vit_b_01ec64.pth"
 
 
 def _achar_sam2_base():
     if os.environ.get("SAM2_CKPT"):
         return Path(os.environ["SAM2_CKPT"])
+    cands = []
     for pasta in LOCAIS_BASE:
-        cands = sorted(pasta.glob("sam2*.pt"))
-        if cands:
-            return cands[0]
-    return None
+        if pasta.exists():
+            cands.extend(p for p in pasta.rglob("sam2*.pt") if not _eh_ckpt_afinado(p, pasta))
+    cands = sorted(set(cands), key=lambda p: (0 if "2.1" in p.name.lower() else 1, 0 if "hiera" in p.name.lower() else 1, len(p.parts), p.name))
+    return cands[0] if cands else None
 
 
 def _checkpoints_afinados():
-    """Todos os *.pt/*.pth até 3 níveis dentro de runs_SAMfine."""
-    if not DIR_AFINADOS.exists():
-        return []
+    """Todos os checkpoints afinados (*.pt/*.pth) em runs_SAMfine ou soltos no release."""
     achados = set()
-    for padrao in ("*", "*/*", "*/*/*"):
-        for ext in (".pt", ".pth"):
-            achados.update(DIR_AFINADOS.glob(padrao + ext))
+    for raiz in LOCAIS_BASE:
+        if not raiz.exists():
+            continue
+        for ext in ("*.pt", "*.pth"):
+            for p in raiz.rglob(ext):
+                if p.name == "sam_vit_b_01ec64.pth":
+                    continue
+                if _eh_ckpt_afinado(p, raiz):
+                    achados.add(p)
     return sorted(achados)
 
 
@@ -265,14 +479,14 @@ def _achar_afinado(sam2, tipo):
     if os.environ.get(env_geral):
         return Path(os.environ[env_geral])
 
-    cands = [p for p in _checkpoints_afinados() if ("sam2" in str(p).lower()) == sam2]
+    cands = [p for p in _checkpoints_afinados() if ("sam2" in _rel_str(p)) == sam2]
     if tipo == "caixa":
-        por_tipo = [p for p in cands if "caixa" in str(p).lower() or "box" in str(p).lower()]
+        por_tipo = [p for p in cands if "caixa" in _rel_str(p) or "box" in _rel_str(p)]
     else:
-        por_tipo = [p for p in cands if "ponto" in str(p).lower() or "point" in str(p).lower()]
+        por_tipo = [p for p in cands if "ponto" in _rel_str(p) or "point" in _rel_str(p)]
 
     cands = por_tipo or cands
-    pref = [p for p in cands if "split1_seed1" in str(p)] or cands
+    pref = [p for p in cands if "split1_seed1" in _rel_str(p)] or cands
     return pref[0] if pref else None
 
 
@@ -292,12 +506,19 @@ def _carregar_unet():
         from tensorflow import keras
 
     s = _escolher_seed_unet()
-    model = keras.models.load_model(BASE / f"unet_seed{s}_final.keras", compile=False)
-    npz = BASE / f"unet_val_seed{s}.npz"
-    thr = float(np.load(npz)["thr"]) if npz.exists() else 0.5
+    ck = _procurar_ficheiro(f"unet_seed{s}_final.keras")
+    if ck is None:
+        cands_keras = sorted(BASE.rglob("*.keras")) if BASE.exists() else []
+        if not cands_keras:
+            raise FileNotFoundError(f"sem modelo U-Net (*.keras) em {LOCAIS_BASE}")
+        ck = cands_keras[0]
+
+    model = keras.models.load_model(ck, compile=False)
+    npz = _procurar_ficheiro(f"unet_val_seed{s}.npz")
+    thr = float(np.load(npz)["thr"]) if npz else 0.5
     _estado["seed_unet"] = s
     _detalhes["unet"] = f"seed {s} · thr {thr:.2f}"
-    print(f"[inferencia] U-Net carregada (tf_keras): seed {s}, threshold {thr}")
+    print(f"[inferencia] U-Net carregada (tf_keras): {ck.name}, threshold {thr}")
     return model, thr
 
 
@@ -320,9 +541,10 @@ def _carregar_sam(afinado, tipo=None):
     if afinado:
         ck = _achar_afinado(sam2=False, tipo=tipo)
         if ck is None:
-            raise FileNotFoundError(f"sem checkpoint SAM afinado ({tipo}) em {DIR_AFINADOS}")
+            raise FileNotFoundError(f"sem checkpoint SAM afinado ({tipo}) em {LOCAIS_BASE}")
         _aplicar_pesos(sam, ck, "mask_decoder")
-        _detalhes[f"sam_ft_{tipo}"] = f"ViT-B · FT {tipo} ({ck.parent.name})"
+        rotulo_ck = ck.stem if ck.parent in LOCAIS_BASE else ck.parent.name
+        _detalhes[f"sam_ft_{tipo}"] = f"ViT-B · FT {tipo} ({rotulo_ck})"
         _detalhes["sam_ft"] = f"ViT-B · FT ({tipo})"
     else:
         _detalhes["sam"] = "ViT-B · Zero-Shot"
@@ -331,12 +553,14 @@ def _carregar_sam(afinado, tipo=None):
     return SamPredictor(sam)
 
 
-def _config_sam2(ck):
+def _configs_sam2_candidatos(ck):
+    if os.environ.get("SAM2_CFG"):
+        return [os.environ["SAM2_CFG"]]
     nome = ck.name.lower()
     tam = "t" if "tiny" in nome else "b+" if ("base" in nome or "b+" in nome) else "l" if "large" in nome else "s"
-    if os.environ.get("SAM2_CFG"):
-        return os.environ["SAM2_CFG"]
-    return f"configs/sam2.1/sam2.1_hiera_{tam}.yaml" if "2.1" in nome else f"configs/sam2/sam2_hiera_{tam}.yaml"
+    cfg_21 = f"configs/sam2.1/sam2.1_hiera_{tam}.yaml"
+    cfg_20 = f"configs/sam2/sam2_hiera_{tam}.yaml"
+    return [cfg_21, cfg_20] if "2.1" in nome else [cfg_20, cfg_21]
 
 
 def _carregar_sam2(afinado, tipo=None):
@@ -347,13 +571,24 @@ def _carregar_sam2(afinado, tipo=None):
     if base is None:
         raise FileNotFoundError(f"sem sam2*.pt em {LOCAIS_BASE}")
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    rede = build_sam2(_config_sam2(base), str(base), device=dev)
+
+    rede, ultimo_erro = None, None
+    for cfg in _configs_sam2_candidatos(base):
+        try:
+            rede = build_sam2(cfg, str(base), device=dev)
+            break
+        except Exception as e:
+            ultimo_erro = e
+    if rede is None:
+        raise ultimo_erro
+
     if afinado:
         ck = _achar_afinado(sam2=True, tipo=tipo)
         if ck is None:
-            raise FileNotFoundError(f"sem checkpoint SAM 2 afinado ({tipo}) em {DIR_AFINADOS}")
+            raise FileNotFoundError(f"sem checkpoint SAM 2 afinado ({tipo}) em {LOCAIS_BASE}")
         _aplicar_pesos(rede, ck, "sam_mask_decoder")
-        _detalhes[f"sam2_ft_{tipo}"] = f"Hiera · FT {tipo} ({ck.parent.name})"
+        rotulo_ck = ck.stem if ck.parent in LOCAIS_BASE else ck.parent.name
+        _detalhes[f"sam2_ft_{tipo}"] = f"Hiera · FT {tipo} ({rotulo_ck})"
         _detalhes["sam2_ft"] = f"Hiera · FT ({tipo})"
     else:
         _detalhes["sam2"] = f"Hiera · Zero-Shot ({base.name})"
@@ -373,6 +608,7 @@ _CARREGADORES = {
 
 
 def _get(chave):
+    garantir_release()
     if chave not in _cache:
         try:
             _cache[chave] = _CARREGADORES[chave]()
@@ -383,8 +619,10 @@ def _get(chave):
 
 
 def pre_carregar():
+    garantir_release()
     print(f"[inferencia] P2_BASE = {BASE}")
-    print("[inferencia] checkpoints afinados encontrados:", [str(p.relative_to(BASE)) for p in _checkpoints_afinados()] or "nenhum")
+    afinados = _checkpoints_afinados()
+    print("[inferencia] checkpoints afinados encontrados:", [_rel_str(p) for p in afinados] or "nenhum")
     for k in _CARREGADORES:
         _get(k)
     _ler_ranking(diagnostico=True)
@@ -453,14 +691,22 @@ def predict(img, prompt, modelo):
 # mDice / mIoU / Erro Rel. Área de cada modelo no conjunto de TESTE
 # --------------------------------------------------------------------------- #
 def _ler_ranking(diagnostico=False):
+    garantir_release()
     if "df" not in _estado:
         cands = [
+            _RAIZ_PROJETO / "paper" / "tabelas" / "resultados_finais_relatorio" / "tabela_global_3seeds.csv",
+            _RAIZ_PROJETO / "paper" / "tabelas" / "ranking_modelos.csv",
             BASE / "resultados_finais_relatorio" / "tabela_global_3seeds.csv",
             BASE / "runs" / "tabela_global_3seeds.csv",
             BASE / "tabela_global_3seeds.csv",
             BASE / "ranking_modelos.csv",
             _RAIZ_PROJETO / "runs" / "tabela_global_3seeds.csv",
         ]
+        for nome_csv in ("tabela_global_3seeds.csv", "ranking_modelos.csv"):
+            achado = _procurar_ficheiro(nome_csv)
+            if achado and achado not in cands:
+                cands.append(achado)
+
         df = None
         for p in cands:
             if p.exists():
@@ -524,8 +770,8 @@ def metricas_modelo(modelo, prompt=None):
 
         if modelo == "U-Net":
             s = _estado.get("seed_unet") or _escolher_seed_unet()
-            f = BASE / f"unet_test_seed{s}.npz"
-            if f.exists():
+            f = _procurar_ficheiro(f"unet_test_seed{s}.npz")
+            if f and f.exists():
                 z = np.load(f)
                 if "dice" in z.files and "iou" in z.files:
                     return float(np.mean(z["dice"])), float(np.mean(z["iou"])), None

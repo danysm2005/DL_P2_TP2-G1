@@ -274,3 +274,24 @@ Assistente usado: Claude (Anthropic). Cada linha diz o que a IA propôs, se esta
 | O protocolo descrevia a U-Net com Albumentations, Dice Loss e máx. 100 épocas | S (a descrição estava errada) | A U-Net é em Keras, com loss Dice+BCE, duas fases (≤25 e ≤80 épocas) e augmentation de flips, rot90, brilho e contraste | Leitura da célula de treino do notebook (`augment`, `dice_bce`, fases 1A e 1B) |
 | O protocolo dizia «SAM 2 caixa: 28 épocas em 1h15» | S (a frase estava errada) | Os `info.yaml` dão entre 7 e 22 épocas por run; os tempos de treino não foram registados | `epocas_feitas` nos 12 `info.yaml` (7, 13, 8, 12, 12, 21, 9, 16, 8, 18, 8, 22) |
 | O protocolo dizia que o SAM afinado escolhe a máscara por `argmax` do score | S (a frase estava errada) | O `argmax` é só do zero-shot; o afinado usa uma única máscara (`multimask_output=False`) | `predict(...)` em `2.py` e `3.py` |
+
+---
+
+## Atualizações finais (13/12/2026 – 30/12/2026)
+
+### Daniel Moreira (A2/A5) — Análises exploratórias pós-protocolo, revisão do relatório e preparação de `v2-final`
+
+| Data | Ferramenta | Proposta da IA (código ou afirmação) | Funcionou / estava correta? (S/N) | O que estava errado ou em falta | Como verificou (output, shape, métrica) |
+|---|---|---|---|---|---|
+| 27/12/2026 | Gemini / Claude | Script de avaliação do *pipeline* automático (`U-Net → Caixa → SAM 2 FT`), subgrupos no CVC-ClinicDB, calibração/incerteza OOD da U-Net e estabilidade a prompts no SAM 1/2 FT | S | Ajustada a nomenclatura e a organização dos ficheiros de resultados para ficarem alinhados com o relatório e com o protocolo | Execução no Colab T4 sobre as 3 seeds do Kvasir-SEG ($n=300$) e CVC-ClinicDB ($n=612$), conferindo mDice (`0.9007` Kvasir, `0.8282` CVC), HD95 e caixas vazias (`2.23%`) |
+| 28/12/2026 | Gemini | Verificação das afirmações da Secção VI do relatório face aos IC 95% (atividade PL14) e cruzamento com o protocolo congelado | S (parcial) | Uma sugestão automática pedia secção 10 autónoma de Conclusão (desnecessária no formato de 6 páginas IEEEtran da PL14) e coluna ECE na Tabela I (que reduziria excessivamente o tamanho da letra) | Conferência direta das frases da discussão contra `tabela_global_3seeds.csv`, `tabela_diferencas_emparelhadas_vs_unet.csv` e `tabela_diferencas_jitter10_vs_unet.csv` |
+| 30/12/2026 | Gemini | Correções para `v2-final`: tag `v1.0-modelos` em `app/inferencia.py`, limpeza de links Markdown no `README.md`, correção da Secção 12.4 do `PROTOCOLO.md`, adição de `vinogradova2020seggradcam` em `paper/referencias.bib` e geração de `paper/resultados.csv` com coluna `autor` | S | Verificou-se que o `PROTOCOLO.md` local já tinha `.csv` (não `.scv`) e confirmaram-se os IC emparelhados do *jitter* 10% diretamente sobre `jitter_fine_tuning_por_imagem.csv` | Validação sintática (`py_compile`), conferência dos números contra os CSVs oficiais e compilação LaTeX |
+
+### José Peixoto (A4) — Alterações à aplicação Gradio (13/12/2026 e 28/12/2026)
+
+> **[COMPLETAR PELO JOSÉ ANTES DA TAG `v2-final`]:** Registar na tabela abaixo se foi usada IA nas alterações de `13/12/2026` (empacotamento da release `v1.0-modelos`, carregamento fora do Drive) e `28/12/2026` (atualizações finais em `app/app.py` / `app/inferencia.py`), ou indicar explicitamente se foram feitas sem recurso a IA.
+
+| Data | Ferramenta | Pedido (resumo do prompt) | O que foi aceite / alterado | Como verifiquei |
+|---|---|---|---|---|
+| 13/12/2026 | [Preencher: ferramenta ou «Sem IA»] | [Preencher: suporte a GitHub Release `v1.0-modelos` / execução sem Drive] | [Preencher] | [Preencher] |
+| 28/12/2026 | [Preencher: ferramenta ou «Sem IA»] | [Preencher: alterações finais em `app/app.py` / `app/inferencia.py`] | [Preencher] | [Preencher] |

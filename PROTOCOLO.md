@@ -330,14 +330,14 @@ Ponto central vs. ponto aleatório ($5$ cliques dentro do pólipo):
 | SAM 1 FT | 0.8918 ± 0.0123 | 0.7855 ± 0.0365 |
 | SAM 2 FT | 0.9175 ± 0.0159 | 0.8332 ± 0.0176 |
 
-### 12.4. Critério de sucesso
+### 12.4. Verificação das hipóteses e cenários realistas
 
-O critério (secção 1) exige $\Delta\text{mDice} \ge +0.0200$ face à U-Net, com IC 95% da diferença estritamente acima de zero, preservando a robustez sob *jitter* e na generalização externa.
+Na secção 1 (congelada em 12/11/2026), as hipóteses H1–H5 foram definidas com base nos intervalos de confiança a 95% da diferença emparelhada (excluir ou incluir zero), sem um limiar numérico fixo de $+0.0200$. *(Nota de transparência: uma versão intermédia desta secção 12.4 referia um limiar de $\Delta\text{mDice} \ge +0.0200$ atribuído por lapso à secção 1; esse valor foi introduzido apenas após a observação dos resultados e foi removido da avaliação das hipóteses.)*
 
-* **$\Delta\text{mDice}$ no Kvasir-SEG:** cumprido por SAM 2 FT (Caixa) ($+0.0377$) e SAM 1 FT (Caixa) ($+0.0236$). SAM 2 FT (Ponto) tem IC acima de zero mas $+0.0179$, abaixo do limiar de $+0.0200$. SAM 1 FT (Ponto) não difere da U-Net.
-* ***Jitter*:** com $5\%$ e $10\%$ de *jitter*, SAM 1 FT e SAM 2 FT (Caixa) continuam acima da U-Net ($0.8995$); com $20\%$ ficam abaixo ($0.8680$ e $0.8839$).
-* **CVC-ClinicDB:** SAM 2 FT (Caixa) ($0.9244$) e SAM 1 FT (Caixa) ($0.9103$) ficam acima da U-Net ($0.8361$). A diferença entre SAM 2 FT (Caixa) e SAM 2 ZS (Caixa) no CVC é de $0.0033$, e o ZS tem uma só corrida, pelo que não foi testada.
-* **Nota sobre os *prompts*:** a caixa e o ponto central são derivados da máscara real (oráculo) e constituem um limite superior; os cenários realistas são o *jitter* (secção 12.3) e o *pipeline* automático U-Net → caixa → SAM, que **não** foi avaliado neste protocolo.
+* **H1 e H2 no Kvasir-SEG (prompts oráculo):** sem afinação, o SAM 2 ZS (Caixa) ($0.8795$; $\Delta = -0.0200$ $[-0.0464;\,+0.0051]$) não fica estatisticamente abaixo da U-Net ($0.8995$), mas o SAM 1 ZS (Caixa) fica abaixo ($-0.0372$). Com afinação leve do descodificador, SAM 2 FT (Caixa) ($+0.0377$ $[+0.0218;\,+0.0537]$), SAM 1 FT (Caixa) ($+0.0236$ $[+0.0074;\,+0.0401]$) e SAM 2 FT (Ponto) ($+0.0179$ $[+0.0030;\,+0.0333]$) superam a U-Net com IC 95% acima de zero; o SAM 1 FT (Ponto) ($-0.0078$ $[-0.0251;\,+0.0099]$) não difere da U-Net.
+* **H3 e cenários realistas (*jitter* e pontos aleatórios):** com $10\%$ de *jitter* na caixa, tanto o SAM 2 FT ($0.9285$; perda de $0.87$\,pp) como o SAM 1 FT ($0.9109$; perda de $1.22$\,pp) perdem menos de 3 pontos face a $0\%$ e ficam acima da U-Net ($0.8995$), mas no *bootstrap* emparelhado a vantagem só é estatisticamente significativa no SAM 2 FT ($\Delta = +0.0290$ $[+0.0135;\,+0.0446]$; no SAM 1 FT o IC inclui zero: $+0.0113$ $[-0.0056;\,+0.0283]$). Com $20\%$ de *jitter* ($0.8839$ e $0.8680$) ou com pontos aleatórios ($0.8332$ e $0.7855$), ambos descem abaixo da U-Net.
+* **CVC-ClinicDB (H5):** a U-Net perde $0.0634$ ($0.8995 \rightarrow 0.8361$; $8.1\%$ de falhas), enquanto o SAM 2 FT (Caixa) perde apenas $0.0128$ ($0.9244$; $0.8\%$ de falhas) e os modelos *zero-shot* com caixa sobem ($0.9211$ e $0.8968$).
+* **Nota sobre os *prompts*:** a caixa e o ponto central são derivados da máscara real (oráculo) e constituem um limite superior; os cenários realistas são o *jitter* (secção 12.3), os pontos aleatórios e o *pipeline* automático U-Net → Caixa → SAM 2 FT, avaliado posteriormente como análise exploratória (secção 12.7).
 
 ### 12.5. Subgrupos clínicos (Kvasir-SEG, teste, $3$ *seeds*)
 
@@ -370,6 +370,26 @@ Os tempos de inferência foram medidos em `tabela_tempos_inferencia.csv`. A U-Ne
 | SAM 1 ZS (Ponto) | 0.3923 |
 | SAM 1 FT (Caixa) | 0.3973 |
 | SAM 1 FT (Ponto) | 0.4032 |
+
+### 12.7. Análises exploratórias pós-protocolo (27/12/2026)
+
+As análises seguintes foram executadas após o fecho do protocolo original e uma única vez nos conjuntos de teste (Kvasir-SEG e CVC-ClinicDB), sem re-treino nem alteração de hiperparâmetros, sendo declaradas explicitamente como **exploratórias**:
+
+1. ***Pipeline* automático (`U-Net → Caixa → SAM 2 FT`):** a máscara binária prevista pela U-Net gera automaticamente a caixa envolvente exata (margem $0$\,px), passada ao SAM 2 FT da mesma *seed*; se a U-Net produzir máscara vazia, devolve-se máscara vazia (`tabela_pipeline_automatico_unet_sam2.csv`).
+
+| Conjunto | U-Net mDice | *Pipeline* aut. mDice ± DP | IC 95% (*Pipeline* aut.) | Δ vs. U-Net [IC 95%] | mIoU | Erro Área (%) | Falhas <0.5 (%) | HD95 (px) | Caixas Vazias (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Kvasir-SEG ($n=300$) | 0.8995 ± 0.0145 | 0.9007 ± 0.0050 | [0.8823, 0.9172] | +0.0011 [-0.0076, +0.0096] | 0.8435 | 21.73 | 3.67 | 44.60 ± 2.39 | 0.00 |
+| CVC-ClinicDB ($n=612$) | 0.8361 ± 0.0101 | 0.8282 ± 0.0087 | [0.8182, 0.8380] | -0.0079 [-0.0118, -0.0038] | 0.7515 | 31.77 | 8.71 | 40.64 ± 1.43 | 2.23 |
+
+2. **Subgrupos no CVC-ClinicDB (`tabela_subgrupos_cvc.csv`) e do *pipeline* automático no Kvasir-SEG (`tabela_subgrupos_pipeline_automatico_kvasir.csv`):**
+   - Kvasir-SEG (*pipeline* automático): pequenos $<2\%$ ($n=11$) $0.6551$ (U-Net $0.6538$), reflexos ($n=136$) $0.9038$ (U-Net $0.8955$), bordos difusos ($n=100$) $0.9011$ (U-Net $0.9032$).
+   - CVC-ClinicDB: SAM 2 FT (Caixa) mantém $0.9021$ em $<2\%$ ($n=61$), $0.9006$ em reflexos ($n=25$) e $0.8959$ em bordos difusos ($n=204$), face a $0.7248$, $0.6327$ e $0.8402$ na U-Net e $0.7253$, $0.6383$ e $0.8122$ no *pipeline* automático.
+
+3. **Calibração, incerteza e Seg-Grad-CAM no CVC-ClinicDB e estabilidade a prompts no SAM (`tabela_calibracao_unet_cvc.csv`, `tabela_risco_cobertura_cvc.csv`, `tabela_auc_delecao_unet_cvc.csv`, `tabela_incerteza_sam_kvasir.csv`, `tabela_jitter_incerteza_cvc_sam2.csv`):**
+   - U-Net (CVC-ClinicDB): *Temperature Scaling* com $T$ ajustado na validação do Kvasir-SEG reduz ECE de $0.0188$ para $0.0089$, mas a entropia média baixa ($0.1289 \rightarrow 0.1021$) e falha na deteção de falhas graves (AUROC médio $0.488$).
+   - Seg-Grad-CAM (CVC-ClinicDB, 100 imagens estratificadas): AUC mDice $0.2839 \pm 0.0809$ vs. $0.3084 \pm 0.0169$ aleatório (com inversão na *seed* 2: $0.3770$ vs. $0.3101$).
+   - Estabilidade a 5 *prompts* perturbados (SAM 2 FT): no CVC-ClinicDB, $0.9100 \pm 0.0052$ a $10\%$ de *jitter* (perda de $1.44$\,pp; AUROC $0.9588$; mDice $0.9361$ com $0.0\%$ falhas a $80\%$ de cobertura) e $0.8625 \pm 0.0060$ a $20\%$ de *jitter*.
 
 ---
 

@@ -21,7 +21,7 @@ import numpy as np
 # Configuração do GitHub Release (substitui o Google Drive)
 # --------------------------------------------------------------------------- #
 GITHUB_REPO = os.environ.get("P2_GITHUB_REPO", "danysm2005/DL_P2_TP2-G1")
-GITHUB_TAG = os.environ.get("P2_GITHUB_TAG", "1.0-modelos")
+GITHUB_TAG = os.environ.get("P2_GITHUB_TAG", "v1.0-modelos")
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")  # opcional (só se o repo for privado)
 ASSETS_FALLBACK = ["pesos_modelos.zip"]            # fallback direto se a API atingir limite no Colab
 
@@ -507,7 +507,7 @@ def _carregar_unet():
             raise FileNotFoundError(f"sem modelo U-Net (*.keras) em {LOCAIS_BASE}")
         ck = cands_keras[0]
 
-    model = keras.models.load_model(ck, compile=False)
+    model = keras.models.load_model(str(ck), compile=False)
     npz = _procurar_ficheiro(f"unet_val_seed{s}.npz")
     thr = float(np.load(npz)["thr"]) if npz else 0.5
     _estado["seed_unet"] = s

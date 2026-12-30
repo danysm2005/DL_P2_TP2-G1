@@ -80,7 +80,7 @@ def caracterizar(nomes, root=KVASIR):
 
 # ---- registo em paper/resultados.csv --------------------------------------
 def registar(modelo, prompt, config, seed, divisao, particao, metrica, valor,
-             csv_path="paper/resultados.csv"):
+             csv_path="paper/resultados.csv", autor=""):
     try:
         commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
                                          text=True).strip()
@@ -89,13 +89,13 @@ def registar(modelo, prompt, config, seed, divisao, particao, metrica, valor,
     f = Path(csv_path)
     f.parent.mkdir(parents=True, exist_ok=True)
     novo = not f.exists()
-    with f.open("a", newline="") as fh:
+    with f.open("a", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         if novo:
             w.writerow(["modelo", "prompt", "config", "seed", "divisao", "particao",
-                        "metrica", "valor", "data", "commit"])
+                        "metrica", "valor", "data", "commit", "autor"])
         w.writerow([modelo, prompt, config, seed, divisao, particao, metrica,
-                    f"{valor:.6f}", date.today().isoformat(), commit])
+                    f"{valor:.6f}", date.today().isoformat(), commit, autor])
 
 
 if __name__ == "__main__":
@@ -108,6 +108,7 @@ if __name__ == "__main__":
     ap.add_argument("--prompt", default="")
     ap.add_argument("--config", default="")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--autor", default="", help="responsavel pela execucao")
     args = ap.parse_args()
     root = CVC if args.part == "cvc" else KVASIR
     nomes = listar(CVC) if args.part == "cvc" else carregar_divisao(args.split)[args.part]
@@ -129,4 +130,4 @@ if __name__ == "__main__":
         for met, v in [("mDice", md), ("mDice_ic_lo", lo), ("mDice_ic_hi", hi),
                        ("mIoU", mi), ("erro_area", e.mean())]:
             registar(args.modelo, args.prompt, args.config, args.seed, args.split,
-                     args.part, met, v)
+                     args.part, met, v, autor=args.autor)

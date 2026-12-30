@@ -1,4 +1,4 @@
-"""Inferência para a interface: U-Net, SAM e SAM 2 (com/sem afinação) + Pipeline Automático (U-Net → Caixa → SAM/SAM 2).
+"""Inferência para a interface: U-Net, SAM e SAM 2 (com/sem afinação) + Pipeline Automático (U-Net → Caixa → SAM 2 FT).
 
 Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
   img     : np.ndarray HxWx3 uint8 RGB, resolução original
@@ -7,9 +7,9 @@ Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
 
 Notas sobre {"auto": True}:
   - Se modelo == "U-Net": executa a U-Net normalmente.
-  - Se modelo for SAM / SAM afinado / SAM 2 / SAM 2 afinado: executa o pipeline
-    automático U-Net → extração da caixa envolvente → refinamento no modelo SAM
-    selecionado (usando o checkpoint afinado de caixa nos modelos afinados).
+  - Se modelo == "SAM 2 afinado": executa o pipeline automático
+    U-Net → extração da caixa envolvente → refinamento no SAM 2 FT (caixa).
+  - Nos restantes modelos SAM/SAM 2, o modo automático não é suportado.
   - Os metadados da última execução automática (caixa gerada, tempos por etapa,
     área da U-Net, estado de simulação) ficam disponíveis em ultimo_pipeline_auto().
 """
@@ -642,7 +642,7 @@ def pre_carregar():
 
 
 # --------------------------------------------------------------------------- #
-# Inferência e Pipeline Automático (U-Net → Caixa → SAM / SAM 2)
+# Inferência e Pipeline Automático (U-Net → Caixa → SAM 2 FT)
 # --------------------------------------------------------------------------- #
 def _unet(img):
     import tensorflow as tf
@@ -712,8 +712,8 @@ def _sam(img, prompt, chave, multimask=True):
     return np.asarray(masks).astype(bool), np.asarray(scores, dtype=float)
 
 
-def _predict_pipeline_auto(img, modelo):
-    """Pipeline automático em 2 etapas: U-Net gera caixa -> SAM / SAM 2 refina."""
+def _predict_pipeline_auto(img, modelo="SAM 2 afinado"):
+    """Pipeline automático em 2 etapas: U-Net gera caixa -> SAM 2 FT (caixa) refina."""
     global _ultimo_auto
     h, w = img.shape[:2]
     chave_base = _CHAVES[modelo]
@@ -786,8 +786,12 @@ def predict(img, prompt, modelo):
     global _ultimo_auto
     img = np.ascontiguousarray(img[..., :3])
 
-    # Pipeline automático: U-Net -> Caixa -> SAM / SAM 2
+    # Pipeline automático exclusivo: U-Net -> Caixa -> SAM 2 FT
     if prompt.get("auto") and modelo != "U-Net":
+        if modelo != "SAM 2 afinado":
+            raise ValueError(
+                f"O pipeline automático (U-Net → Caixa → SAM 2 FT) só está disponível para 'SAM 2 afinado' (recebido: '{modelo}')."
+            )
         return _predict_pipeline_auto(img, modelo)
 
     _ultimo_auto = {"ativo": False}

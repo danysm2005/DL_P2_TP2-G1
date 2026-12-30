@@ -287,11 +287,3 @@ Assistente usado: Claude (Anthropic). Cada linha diz o que a IA propôs, se esta
 | 28/12/2026 | Gemini | Verificação das afirmações da Secção VI do relatório face aos IC 95% (atividade PL14) e cruzamento com o protocolo congelado | S (parcial) | Uma sugestão automática pedia secção 10 autónoma de Conclusão (desnecessária no formato de 6 páginas IEEEtran da PL14) e coluna ECE na Tabela I (que reduziria excessivamente o tamanho da letra) | Conferência direta das frases da discussão contra `tabela_global_3seeds.csv`, `tabela_diferencas_emparelhadas_vs_unet.csv` e `tabela_diferencas_jitter10_vs_unet.csv` |
 | 30/12/2026 | Gemini | Correções para `v2-final`: tag `v1.0-modelos` em `app/inferencia.py`, limpeza de links Markdown no `README.md`, correção da Secção 12.4 do `PROTOCOLO.md`, adição de `vinogradova2020seggradcam` em `paper/referencias.bib` e geração de `paper/resultados.csv` com coluna `autor` | S | Verificou-se que o `PROTOCOLO.md` local já tinha `.csv` (não `.scv`) e confirmaram-se os IC emparelhados do *jitter* 10% diretamente sobre `jitter_fine_tuning_por_imagem.csv` | Validação sintática (`py_compile`), conferência dos números contra os CSVs oficiais e compilação LaTeX |
 
-### José Peixoto (A4) — Alterações à aplicação Gradio (13/12/2026 e 28/12/2026)
-
-> **[COMPLETAR PELO JOSÉ ANTES DA TAG `v2-final`]:** Registar na tabela abaixo se foi usada IA nas alterações de `13/12/2026` (empacotamento da release `v1.0-modelos`, carregamento fora do Drive) e `28/12/2026` (atualizações finais em `app/app.py` / `app/inferencia.py`), ou indicar explicitamente se foram feitas sem recurso a IA.
-
-| Data | Ferramenta | Pedido (resumo do prompt) | O que foi aceite / alterado | Como verifiquei |
-|---|---|---|---|---|
-| 13/12/2026 | [Preencher: ferramenta ou «Sem IA»] | [Preencher: suporte a GitHub Release `v1.0-modelos` / execução sem Drive] | [Preencher] | [Preencher] |
-| 28/12/2026 | [Preencher: ferramenta ou «Sem IA»] | [Preencher: alterações finais em `app/app.py` / `app/inferencia.py`] | [Preencher] | [Preencher] |

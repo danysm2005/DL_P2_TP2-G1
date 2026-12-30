@@ -1,0 +1,3 @@
+Comparação,Δ mDice,IC 95% Bootstrap (Δ),Significativo
+"SAM2 FT (Caixa, jitter 10%) vs. U-Net",+0.0290,"[+0.0138, +0.0463]",Sim
+"SAM1 FT (Caixa, jitter 10%) vs. U-Net",+0.0113,"[-0.0059, +0.0297]",Não

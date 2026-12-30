@@ -1,0 +1,8 @@
+Modelo,CVC Geral,Pequenos <2% (n=61),Reflexos (n=25),Bordos Difusos (n=204)
+SAM2 FT (Caixa),0.9244,0.9021,0.9006,0.8959
+SAM2 ZS (Caixa),0.9211,0.8942,0.8823,0.8849
+SAM1 FT (Caixa),0.9103,0.8871,0.8653,0.8767
+SAM1 ZS (Caixa),0.8968,0.8827,0.8427,0.8596
+SAM2 FT (Ponto),0.8719,0.7746,0.8697,0.8302
+U-Net,0.8361,0.7248,0.6327,0.8402
+Pipeline automatico (U-Net -> SAM2 FT),0.8282,0.7253,0.6383,0.8122

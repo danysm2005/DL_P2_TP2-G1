@@ -1,0 +1,5 @@
+Subgrupo (Kvasir-SEG),U-Net mDice,Pipeline automatico mDice,Δ Pipeline automatico vs U-Net [IC 95%],Falhas U-Net (%),Falhas Pipeline automatico (%)
+Geral (n=300),0.8995,0.9007,+0.0011 [-0.0076; +0.0096],3.7,3.7
+Pequenos <2% (n=11),0.6538,0.6551,+0.0013 [-0.0489; +0.0450],36.4,36.4
+Reflexos (n=136),0.8955,0.9038,+0.0083 [-0.0045; +0.0234],4.4,3.7
+Bordos Difusos (n=100),0.9032,0.9011,-0.0021 [-0.0184; +0.0132],3.0,4.0

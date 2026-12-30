@@ -13,7 +13,7 @@ Baseada em Mongan et al. (2020), *Checklist for Artificial Intelligence in Medic
 | **Dados — Anotação / Ground Truth** | Máscaras de referência originais avaliadas na resolução nativa (apenas a previsão é redimensionada) | ✅ | `src/avaliar.py`, `PROTOCOLO.md` (Secção 5.4) |
 | **Modelo — Baseline e Avançados** | ResNet-34 U-Net (352×352, 2 fases), SAM ViT-B e SAM 2 Hiera-S (zero-shot e fine-tuning do decoder) | ✅ | `notebooks/1_unet_sam_analise.py`, `src/sam_ft_multi.py`, `configs/sam_ft.yaml` |
 | **Treino — Seleção de Modelo** | Early stopping, escolha de threshold da U-Net (0.3–0.7) e checkpoints selecionados exclusivamente na validação | ✅ | `PROTOCOLO.md` (Secção 9) |
-| **Avaliação — Métricas** | mDice, mIoU, erro relativo da área, falhas Dice < 0.5, HD95 e HD máx (Kvasir-SEG e CVC-ClinicDB) | ✅ | `paper/todos_resultados_consolidados.csv` |
+| **Avaliação — Métricas** | mDice, mIoU, erro relativo da área, falhas Dice < 0.5, HD95 e HD máx (Kvasir-SEG e CVC-ClinicDB) | ✅ | `paper/resultados.csv`, `paper/todos_resultados_consolidados.csv` |
 | **Avaliação — Incerteza Estatística** | IC 95% por bootstrap (2000 reamostragens) e bootstrap emparelhado vs. U-Net | ✅ | `tabela_global_3seeds.csv`, `tabela_diferencas_emparelhadas_vs_unet.csv` |
 | **Avaliação — Robustez e Subgrupos** | Jitter na caixa (0/5/10/20%, 5 reps), ponto aleatório (5 reps) e subgrupos (`<2%`, reflexos, bordos) | ✅ | `tabela_jitter_*.csv`, `tabela_subgrupos_oficial_avaliar.csv` |
 | **Avaliação — Teste Externo** | Avaliação sem re-treino no CVC-ClinicDB (612 imagens) | ✅ | `notebooks/3_cvc.py`, `tabela_5_generalizacao_cvc_completa.csv` |
@@ -22,5 +22,5 @@ Baseada em Mongan et al. (2020), *Checklist for Artificial Intelligence in Medic
 | **Aplicação e Segurança** | Protótipo Gradio com aviso explícito de uso académico e ausência de calibração em mm² | ✅ | `app/app.py`, `app/inferencia.py` |
 | **Registo de IA e Reprodutibilidade** | `AI_LOG.md` preenchido por todos os membros, `requirements.txt` e tag `v2-final` | ✅ | `AI_LOG.md`, `requirements.txt` |
 | **Validação clínica prospetiva / multi-centro** | Teste em hospital real com divisão garantida por doente e calibração métrica em mm² | ⏳ pós-semestre | Planeado para continuação para artigo |
-| **Pipeline automático U-Net → Caixa → SAM** | Avaliação quantitativa completa da cascata automática sem prompts oráculo | ⏳ pós-semestre | Declarado como limitação / trabalho futuro |
+| **Pipeline automático U-Net → Caixa → SAM 2 FT** | Avaliação quantitativa do *pipeline* automático (exploratório pós-protocolo) no Kvasir-SEG e CVC-ClinicDB | ✅ (exploratório) | `tabela_pipeline_automatico_unet_sam2.csv`, `paper/resultados.csv` (integração na app Gradio fica para trabalho futuro) |
 | **Comparação com MedSAM e vídeo SAM 2** | Benchmarking adicional em sequências de vídeo e modelos fundacionais médicos | ⏳ pós-semestre | Planeado para continuação para artigo |

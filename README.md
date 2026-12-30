@@ -188,7 +188,7 @@ O código de treino foi corrido no Google Colab (GPU T4), com os dados e os resu
 | `avaliar.py`, bootstrap, subgrupos, piores casos, calibração | ✅ concluído |
 | Robustez ao jitter (Kvasir-SEG e CVC-ClinicDB) | ✅ concluído |
 | Seg-Grad-CAM e curva de deleção na U-Net (Kvasir-SEG e CVC-ClinicDB) | ✅ concluído |
-| *Pipeline* automático (U-Net → Caixa → SAM 2 FT) | ✅ avaliado (exploratório; integração na app fica para trabalho futuro) |
+| *Pipeline* automático (U-Net → Caixa → SAM 2 FT) | ✅ avaliado (exploratório; integrado na app) |
 | Aplicação Gradio (5 modelos, upload externo, métricas) | ✅ concluído |
 | Teste externo (CVC-ClinicDB) | ✅ concluído |
 

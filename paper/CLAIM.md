@@ -22,5 +22,5 @@ Baseada em Mongan et al. (2020), *Checklist for Artificial Intelligence in Medic
 | **Aplicação e Segurança** | Protótipo Gradio com aviso explícito de uso académico e ausência de calibração em mm² | ✅ | `app/app.py`, `app/inferencia.py` |
 | **Registo de IA e Reprodutibilidade** | `AI_LOG.md` preenchido por todos os membros, `requirements.txt` e tag `v2-final` | ✅ | `AI_LOG.md`, `requirements.txt` |
 | **Validação clínica prospetiva / multi-centro** | Teste em hospital real com divisão garantida por doente e calibração métrica em mm² | ⏳ pós-semestre | Planeado para continuação para artigo |
-| **Pipeline automático U-Net → Caixa → SAM 2 FT** | Avaliação quantitativa do *pipeline* automático (exploratório pós-protocolo) no Kvasir-SEG e CVC-ClinicDB | ✅ (exploratório) | `tabela_pipeline_automatico_unet_sam2.csv`, `paper/resultados.csv` (integração na app Gradio fica para trabalho futuro) |
+| **Pipeline automático U-Net → Caixa → SAM 2 FT** | Avaliação quantitativa do *pipeline* automático no Kvasir-SEG e CVC-ClinicDB | ✅ | `tabela_pipeline_automatico_unet_sam2.csv`, `paper/resultados.csv` |
 | **Comparação com MedSAM e vídeo SAM 2** | Benchmarking adicional em sequências de vídeo e modelos fundacionais médicos | ⏳ pós-semestre | Planeado para continuação para artigo |

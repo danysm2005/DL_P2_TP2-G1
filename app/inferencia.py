@@ -1,14 +1,23 @@
-"""Inferência para a interface: U-Net, SAM e SAM 2, cada um com e sem afinação.
+"""Inferência para a interface: U-Net, SAM e SAM 2 (com/sem afinação) + Pipeline Automático (U-Net → Caixa → SAM/SAM 2).
 
 Contrato:  predict(img, prompt, modelo) -> (masks[3,H,W] bool, scores[3])
   img     : np.ndarray HxWx3 uint8 RGB, resolução original
   prompt  : {"ponto": (x, y)} | {"caixa": (x0, y0, x1, y1)} | {"auto": True}
   modelo  : um dos valores de MODELOS
+
+Notas sobre {"auto": True}:
+  - Se modelo == "U-Net": executa a U-Net normalmente.
+  - Se modelo for SAM / SAM afinado / SAM 2 / SAM 2 afinado: executa o pipeline
+    automático U-Net → extração da caixa envolvente → refinamento no modelo SAM
+    selecionado (usando o checkpoint afinado de caixa nos modelos afinados).
+  - Os metadados da última execução automática (caixa gerada, tempos por etapa,
+    área da U-Net, estado de simulação) ficam disponíveis em ultimo_pipeline_auto().
 """
 import json
 import os
 import re
 import tarfile
+import time
 import urllib.request
 import zipfile
 
@@ -41,6 +50,7 @@ _CHAVES = {
 }
 
 _cache, _imagem_atual, _simulados, _detalhes, _estado = {}, {}, set(), {}, {}
+_ultimo_auto = {"ativo": False}
 
 _RE_PARTICAO_EXCLUIDA = re.compile(
     r"^(?:train(?:ing)?|treino|val|valid(?:ation|acao|ação)?)(?:[_\-\s].*)?$"
@@ -215,6 +225,11 @@ def modelos_simulados():
 def detalhe_modelo(modelo):
     chave = _CHAVES.get(modelo, "")
     return _detalhes.get(chave, "")
+
+
+def ultimo_pipeline_auto():
+    """Devolve uma cópia dos metadados da última execução do pipeline automático."""
+    return dict(_ultimo_auto)
 
 
 # --------------------------------------------------------------------------- #
@@ -627,7 +642,7 @@ def pre_carregar():
 
 
 # --------------------------------------------------------------------------- #
-# Inferência
+# Inferência e Pipeline Automático (U-Net → Caixa → SAM / SAM 2)
 # --------------------------------------------------------------------------- #
 def _unet(img):
     import tensorflow as tf
@@ -637,6 +652,42 @@ def _unet(img):
     p = model.predict(x[None], verbose=0)[0]
     p = tf.image.resize(p, (h, w)).numpy()[..., 0]
     return p > thr, p
+
+
+def _caixa_de_mascara(mask, min_rel_area=0.05):
+    """Extrai a caixa envolvente (x0, y0, x1, y1) de uma máscara binária.
+
+    Remove pequenas ilhas de ruído (< 5% da maior componente conexa) para evitar
+    que píxeis isolados distorçam a caixa passada ao SAM / SAM 2.
+    """
+    m = np.asarray(mask) > 0
+    if not m.any():
+        return None
+    try:
+        from scipy.ndimage import label
+        rotulos, n = label(m)
+        if n > 1:
+            areas = np.bincount(rotulos.ravel())[1:]  # ignora fundo (0)
+            limiar = max(1.0, areas.max() * float(min_rel_area))
+            manter = np.where(areas >= limiar)[0] + 1
+            m = np.isin(rotulos, manter)
+    except Exception:
+        pass
+
+    ys, xs = np.where(m)
+    if len(xs) == 0:
+        return None
+
+    h, w = m.shape[:2]
+    x0, x1 = int(xs.min()), int(xs.max())
+    y0, y1 = int(ys.min()), int(ys.max())
+    if x1 == x0:
+        x1 = min(w - 1, x0 + 1)
+        x0 = max(0, x1 - 1)
+    if y1 == y0:
+        y1 = min(h - 1, y0 + 1)
+        y0 = max(0, y1 - 1)
+    return (x0, y0, x1, y1)
 
 
 def _sam(img, prompt, chave, multimask=True):
@@ -661,8 +712,86 @@ def _sam(img, prompt, chave, multimask=True):
     return np.asarray(masks).astype(bool), np.asarray(scores, dtype=float)
 
 
+def _predict_pipeline_auto(img, modelo):
+    """Pipeline automático em 2 etapas: U-Net gera caixa -> SAM / SAM 2 refina."""
+    global _ultimo_auto
+    h, w = img.shape[:2]
+    chave_base = _CHAVES[modelo]
+    afinado = modelo.endswith("afinado")
+    chave_sam = f"{chave_base}_caixa" if afinado else chave_base
+
+    # Etapa 1: U-Net deteta o pólipo e gera a máscara inicial
+    t0 = time.perf_counter()
+    unet_simulada = _get("unet") is None
+    if unet_simulada:
+        _simulados.add("U-Net")
+        masks_u, scores_u = _stub(img, {"auto": True})
+        mask_unet = masks_u[int(np.argmax(scores_u))]
+    else:
+        _simulados.discard("U-Net")
+        mask_unet, _ = _unet(img)
+    tempo_unet = time.perf_counter() - t0
+
+    caixa = _caixa_de_mascara(mask_unet)
+    area_unet_px = int(np.asarray(mask_unet, dtype=bool).sum())
+
+    # Se a U-Net não detetou nenhum pólipo, devolve máscara vazia (sem inventar caixa)
+    if caixa is None:
+        sam_simulado = _get(chave_sam) is None
+        if sam_simulado:
+            _simulados.add(modelo)
+        else:
+            _simulados.discard(modelo)
+            if afinado and chave_sam in _detalhes:
+                _detalhes[chave_base] = _detalhes[chave_sam]
+        _ultimo_auto = {
+            "ativo": True,
+            "modelo_sam": modelo,
+            "caixa": None,
+            "tempo_unet": tempo_unet,
+            "tempo_sam": 0.0,
+            "area_unet_px": 0,
+            "unet_simulada": unet_simulada,
+            "sam_simulado": sam_simulado,
+        }
+        return np.zeros((3, h, w), dtype=bool), np.zeros(3, dtype=float)
+
+    # Etapa 2: SAM / SAM 2 refina a segmentação usando a caixa gerada pela U-Net
+    t1 = time.perf_counter()
+    sam_simulado = _get(chave_sam) is None
+    if sam_simulado:
+        _simulados.add(modelo)
+        masks, scores = _stub(img, {"caixa": caixa})
+    else:
+        _simulados.discard(modelo)
+        if afinado and chave_sam in _detalhes:
+            _detalhes[chave_base] = _detalhes[chave_sam]
+        masks, scores = _sam(img, {"caixa": caixa}, chave_sam, multimask=not afinado)
+    tempo_sam = time.perf_counter() - t1
+
+    _ultimo_auto = {
+        "ativo": True,
+        "modelo_sam": modelo,
+        "caixa": caixa,
+        "tempo_unet": tempo_unet,
+        "tempo_sam": tempo_sam,
+        "area_unet_px": area_unet_px,
+        "unet_simulada": unet_simulada,
+        "sam_simulado": sam_simulado,
+    }
+    return masks, scores
+
+
 def predict(img, prompt, modelo):
+    global _ultimo_auto
     img = np.ascontiguousarray(img[..., :3])
+
+    # Pipeline automático: U-Net -> Caixa -> SAM / SAM 2
+    if prompt.get("auto") and modelo != "U-Net":
+        return _predict_pipeline_auto(img, modelo)
+
+    _ultimo_auto = {"ativo": False}
+
     chave_base = _CHAVES[modelo]
     afinado = modelo.endswith("afinado")
     tp = "caixa" if "caixa" in prompt else "ponto"

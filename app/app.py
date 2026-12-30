@@ -1,4 +1,4 @@
-# gradio: U-Net, SAM e SAM 2 (com e sem afinação), layout compacto a ecrã inteiro, upload externo, Prevista vs Real e tooltips
+# gradio: U-Net, SAM e SAM 2 (com/sem afinação) + Pipeline Automático (U-Net -> Caixa -> SAM/SAM 2)
 import argparse
 import inspect
 import os
@@ -21,11 +21,11 @@ sys.path.insert(0, str(RAIZ))
 try:
     from app.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
                                 listar_imagens_teste, metricas_modelo, modelos_simulados,
-                                pre_carregar, predict)
+                                pre_carregar, predict, ultimo_pipeline_auto)
 except ImportError:
     from src.inferencia import (MODELOS, carregar_imagem_teste, detalhe_modelo,
                                 listar_imagens_teste, metricas_modelo, modelos_simulados,
-                                pre_carregar, predict)
+                                pre_carregar, predict, ultimo_pipeline_auto)
 
 # --------------------------------------------------------------------------- #
 # Estilo (compacto na vertical + largura total)
@@ -65,6 +65,8 @@ footer { display: none !important; }
 .dica { font-size: .8rem; color: var(--body-text-color-subdued); padding: 0 4px; margin: -2px 0; }
 .aviso { border-left: 4px solid #f59e0b; background: rgba(245,158,11,.12);
   padding: 6px 10px; border-radius: 8px; font-size: .8rem; margin: 4px 0; }
+.info-auto { border-left: 4px solid #0891b2; background: rgba(8,145,178,.10);
+  padding: 6px 10px; border-radius: 8px; font-size: .78rem; margin: 4px 0; }
 
 .grelha4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .grelha3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -127,7 +129,7 @@ HERO = """
 <div class="topo">
   <div>
     <h1>🩺 Segmentação de Pólipos (Colonoscopia)</h1>
-    <div class="sub-topo">Escolha uma imagem do conjunto de teste ou carregue uma nova imagem · Passe o rato sobre qualquer métrica para ver a explicação</div>
+    <div class="sub-topo">Escolha uma imagem do conjunto de teste ou carregue uma nova imagem · Suporta prompts manuais e pipeline automático (U-Net → Caixa → SAM/SAM 2)</div>
   </div>
   <div class="topo-aviso">⚠️ Protótipo académico — apoio à decisão; não usar para decisões clínicas reais</div>
 </div>
@@ -140,6 +142,7 @@ LEGENDA_COMP = """
   <span class="leg-item"><span class="cor-box" style="background:#facc15"></span>Não apanhado (só Real)</span>
   <span class="leg-item"><span class="cor-box" style="background:#ef4444"></span>Excesso (só Prevista)</span>
   <span class="leg-item"><span class="cor-box" style="background:#ffffff;border:1px solid #94a3b8"></span>Contorno real</span>
+  <span class="leg-item"><span class="cor-box" style="background:#38bdf8"></span>Caixa auto (U-Net)</span>
 </div>
 """
 
@@ -159,17 +162,18 @@ TIPS = {
     ),
     "estab": (
         "Nos modelos Zero-Shot (SAM / SAM 2), mede a concordância (Dice médio) entre as "
-        "3 máscaras candidatas geradas para o mesmo clique. Abaixo de 0.80 surge o alerta "
+        "3 máscaras candidatas geradas para o mesmo prompt. Abaixo de 0.80 surge o alerta "
         "'Máscara instável' — tente clicar mais ao centro ou usar Caixa (2 cliques). "
         "Nos modelos afinados e na U-Net existe apenas 1 máscara."
     ),
     "tempo": (
-        "Tempo de inferência para esta imagem. No SAM e SAM 2, a 1.ª segmentação numa "
-        "nova imagem inclui o tempo do codificador; cliques seguintes são quase instantâneos."
+        "Tempo de inferência para esta imagem. No pipeline automático mostra também o tempo "
+        "de cada etapa (U-Net + SAM/SAM 2). No SAM e SAM 2, a 1.ª segmentação numa nova "
+        "imagem inclui o tempo do codificador; cliques seguintes são quase instantâneos."
     ),
     "modelo": (
         "Arquitetura utilizada e detalhe do checkpoint carregado (Zero-Shot, afinado "
-        "para caixa/ponto ou seed e limiar da U-Net)."
+        "para caixa/ponto, U-Net ou pipeline automático U-Net → Caixa → SAM/SAM 2)."
     ),
     "dice": (
         "Grau de sobreposição entre a máscara prevista e a máscara real (0 a 1). "
@@ -204,7 +208,7 @@ TIPS = {
 # --------------------------------------------------------------------------- #
 # Lógica e Métricas
 # --------------------------------------------------------------------------- #
-MODOS = ["Ponto (1 clique)", "Caixa (2 cliques)"]
+MODOS = ["Ponto (1 clique)", "Caixa (2 cliques)", "Automático (U-Net → Caixa)"]
 LIMIAR_ESTABILIDADE = 0.80
 
 
@@ -212,10 +216,22 @@ def precisa_prompt(modelo):
     return modelo != "U-Net"
 
 
-def dica(modelo):
-    if precisa_prompt(modelo):
-        return '<div class="dica">👆 Clique no pólipo (ou nos dois cantos de uma caixa) na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
-    return '<div class="dica">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste ou clique em <b>«📤 Carregar imagem»</b> e depois em <b>«Segmentar»</b>.</div>'
+def e_modo_auto(modelo, modo):
+    return (not precisa_prompt(modelo)) or (isinstance(modo, str) and modo.startswith("Automático"))
+
+
+def dica(modelo, modo=None):
+    if not precisa_prompt(modelo):
+        return '<div class="dica">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste ou clique em <b>«📤 Carregar imagem»</b> e depois em <b>«Segmentar»</b>.</div>'
+    if e_modo_auto(modelo, modo):
+        return (
+            f'<div class="dica">🤖 <b>Pipeline automático (U-Net → Caixa → {modelo})</b>: '
+            'a U-Net deteta o pólipo e gera automaticamente a caixa envolvente para o modelo selecionado. '
+            'Clique em <b>«Segmentar»</b> (não precisa de clicar na imagem).</div>'
+        )
+    if isinstance(modo, str) and modo.startswith("Ponto"):
+        return '<div class="dica">👆 Clique num ponto interior do pólipo na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
+    return '<div class="dica">👆 Clique nos dois cantos opostos de uma caixa à volta do pólipo na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
 
 
 def dice(a, b, eps=1e-7):
@@ -278,6 +294,23 @@ def sobrepor(imagem, mascara, cor=(239, 68, 68), alpha=0.5):
     return out.clip(0, 255).astype(np.uint8)
 
 
+def desenhar_caixa(imagem, caixa, cor=(56, 189, 248), espessura=2):
+    """Desenha o retângulo da caixa automática gerada pela U-Net na imagem."""
+    if caixa is None:
+        return imagem
+    out = imagem.copy()
+    h, w = out.shape[:2]
+    x0, y0, x1, y1 = [int(round(v)) for v in caixa]
+    x0, x1 = max(0, min(x0, w - 1)), max(0, min(x1, w - 1))
+    y0, y1 = max(0, min(y0, h - 1)), max(0, min(y1, h - 1))
+    t = max(1, int(espessura))
+    out[y0:min(h, y0 + t), x0:x1 + 1] = cor
+    out[max(0, y1 - t + 1):y1 + 1, x0:x1 + 1] = cor
+    out[y0:y1 + 1, x0:min(w, x0 + t)] = cor
+    out[y0:y1 + 1, max(0, x1 - t + 1):x1 + 1] = cor
+    return out
+
+
 def sobrepor_comparacao(imagem, pred, gt):
     """Sobrepõe Prevista vs Real: Verde=Acerto (TP), Amarelo=Não apanhado (FN), Vermelho=Excesso (FP)."""
     if gt is None:
@@ -333,23 +366,35 @@ def resultado(img, prompt, modelo, gt=None):
     mask = masks[int(np.argmax(scores))]
     tempo = time.perf_counter() - t0
 
+    info_auto = ultimo_pipeline_auto()
+    auto_cascata = bool(info_auto.get("ativo"))
+    caixa_auto = info_auto.get("caixa") if auto_cascata else None
+
     px = int(mask.sum())
     pct = 100 * px / mask.size
 
     e_unet = modelo == "U-Net"
-    sem_candidatas = e_unet or modelo.endswith("afinado")
+    sem_candidatas = e_unet or modelo.endswith("afinado") or (auto_cascata and caixa_auto is None)
     estab = float(np.mean([dice(masks[i], masks[j]) for i, j in [(0, 1), (0, 2), (1, 2)]]))
     estab_txt = "—" if sem_candidatas else f"{estab:.2f}"
-    estab_sub = "1 máscara" if sem_candidatas else "3 candidatas"
+    estab_sub = "sem caixa U-Net" if (auto_cascata and caixa_auto is None) else ("1 máscara" if sem_candidatas else "3 candidatas")
 
-    simulado = modelo in modelos_simulados()
-    nome = modelo + (" · SIMULADO" if simulado else "")
-    sub_modelo = "sem checkpoint" if simulado else detalhe_modelo(modelo)
+    simulado = (modelo in modelos_simulados()) or (auto_cascata and bool(info_auto.get("unet_simulada")))
+    nome_base = f"U-Net → {modelo}" if auto_cascata else modelo
+    nome = nome_base + (" · SIMULADO" if simulado else "")
+    detalhe = detalhe_modelo(modelo)
+    sub_modelo = "sem checkpoint" if simulado else (f"Auto · {detalhe}" if auto_cascata and detalhe else detalhe)
 
     if simulado:
         estado = badge_estado(
             "warn", "⚠️ Resultado simulado (sem modelo real)",
-            "O ficheiro de pesos ou biblioteca deste modelo não foi carregado; a máscara desenhada é apenas ilustrativa."
+            "O ficheiro de pesos ou biblioteca de pelo menos um modelo não foi carregado; a máscara desenhada é apenas ilustrativa."
+        )
+    elif auto_cascata and caixa_auto is None:
+        estado = badge_estado(
+            "warn", "🔴 U-Net não detetou pólipo",
+            "Na etapa 1 do pipeline automático, a U-Net não encontrou nenhuma região de pólipo acima do limiar, "
+            "pelo que não foi gerada caixa para o modelo SAM. Tente usar Caixa (2 cliques) ou Ponto (1 clique) manualmente."
         )
     elif px == 0:
         estado = badge_estado(
@@ -368,6 +413,21 @@ def resultado(img, prompt, modelo, gt=None):
             "Segmentação gerada normalmente. Compare visualmente a máscara prevista com a máscara real e a sobreposição à esquerda."
         )
 
+    info_auto_html = ""
+    if auto_cascata:
+        if caixa_auto is not None:
+            x0, y0, x1, y1 = caixa_auto
+            info_auto_html = (
+                f'<div class="info-auto">🤖 <b>Pipeline automático (U-Net → Caixa → {modelo}):</b> '
+                f'caixa <code>({x0}, {y0})–({x1}, {y1})</code> ({x1 - x0}×{y1 - y0} px) gerada pela U-Net '
+                f'e desenhada a <b>azul-ciano</b> na imagem prevista.</div>'
+            )
+        else:
+            info_auto_html = (
+                f'<div class="info-auto">🤖 <b>Pipeline automático (U-Net → Caixa → {modelo}):</b> '
+                'a U-Net não detetou pólipo nesta imagem, não tendo sido enviada caixa ao modelo SAM.</div>'
+            )
+
     # Métricas DESTA imagem (quando existe máscara real)
     g, aviso_gt = preparar_gt(gt, mask.shape)
     aviso_html = f'<div class="aviso">⚠️ {aviso_gt}</div>' if aviso_gt else ""
@@ -384,14 +444,24 @@ def resultado(img, prompt, modelo, gt=None):
 
     # Referência global do modelo no conjunto de teste (recolhida por omissão)
     md, mi, ma = metricas_modelo(modelo, prompt)
-    sub_mod = "média no teste" if md is not None else "não encontrado"
+    if auto_cascata:
+        sub_mod = "ref. caixa oráculo" if md is not None else "não encontrado"
+        resumo_ref = f"📊 Referência global ({modelo} com caixa oráculo — pipeline automático não avaliado na tabela)"
+    else:
+        sub_mod = "média no teste" if md is not None else "não encontrado"
+        resumo_ref = "📊 Desempenho global deste modelo no conjunto de teste (mDice, mIoU, Erro Área)"
     ma_txt = "—" if ma is None else f"{ma:.1f}%"
 
     tempo_txt = f"{tempo:.2f} s"
-    tempo_sub = "por imagem" if e_unet else "incl. encoder 1.ª vez"
+    if auto_cascata:
+        t_u = info_auto.get("tempo_unet", 0.0)
+        t_s = info_auto.get("tempo_sam", 0.0)
+        tempo_sub = f"U-Net {t_u:.2f}s + SAM {t_s:.2f}s"
+    else:
+        tempo_sub = "por imagem" if e_unet else "incl. encoder 1.ª vez"
 
     html = f"""
-    <div style="margin-bottom:4px">{estado}</div>{aviso_html}
+    <div style="margin-bottom:4px">{estado}</div>{info_auto_html}{aviso_html}
     <div class="seccao">Segmentação</div>
     <div class="grelha4">
       {cartao("Área estimada", f"{pct:.1f}%", f"{px:,} px".replace(",", " "), TIPS["area"])}
@@ -407,7 +477,7 @@ def resultado(img, prompt, modelo, gt=None):
       {cartao("Erro Rel. Área", err_txt, err_sub, TIPS["erro_area"])}
     </div>
     <details class="ref-box">
-      <summary>📊 Desempenho global deste modelo no conjunto de teste (mDice, mIoU, Erro Área)</summary>
+      <summary>{resumo_ref}</summary>
       <div class="grelha3">
         {cartao("mDice (teste)", fmt(md), sub_mod, TIPS["mdice"])}
         {cartao("mIoU (teste)", fmt(mi), sub_mod, TIPS["miou"])}
@@ -416,6 +486,8 @@ def resultado(img, prompt, modelo, gt=None):
     </details>"""
 
     img_prev = sobrepor(img, mask)
+    if caixa_auto is not None:
+        img_prev = desenhar_caixa(img_prev, caixa_auto)
     img_comp = sobrepor_comparacao(img, mask, g)
     return img_prev, img_comp, html
 
@@ -426,8 +498,8 @@ def ao_clicar(imagem, modo, modelo, canto, gt, evt: gr.SelectData):
     img = imagem[..., :3]
 
     x, y = evt.index
-    if not precisa_prompt(modelo):
-        return None, None, dica(modelo), None
+    if e_modo_auto(modelo, modo):
+        return gr.update(), gr.update(), dica(modelo, modo), None
 
     if modo.startswith("Ponto"):
         out_prev, out_comp, html = resultado(img, {"ponto": (x, y)}, modelo, gt)
@@ -507,12 +579,12 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             MODOS,
             value=MODOS[1],
             label="Tipo de prompt",
-            scale=3,
+            scale=4,
         )
-        btn_seg = gr.Button("Segmentar", variant="primary", visible=False, scale=2)
+        btn_seg = gr.Button("Segmentar", variant="primary", visible=False, scale=1)
         btn_limpar = gr.Button("Limpar", scale=1)
 
-    aviso_modo = gr.HTML(dica("SAM 2 afinado"))
+    aviso_modo = gr.HTML(dica("SAM 2 afinado", MODOS[1]))
 
     # Linha 1: Imagem de colonoscopia (esquerda) lado a lado com Imagem + Máscara prevista (direita)
     with gr.Row(equal_height=True):
@@ -585,17 +657,18 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
         [imagem_saida, imagem_comparacao, resultados],
     )
 
-    def ao_mudar_modelo(m):
-        p = precisa_prompt(m)
-        return gr.update(visible=p), gr.update(visible=not p), dica(m), None
+    def atualizar_controlos(m, md):
+        tem_prompt = precisa_prompt(m)
+        auto = e_modo_auto(m, md)
+        return gr.update(visible=tem_prompt), gr.update(visible=auto), dica(m, md), None
 
-    modelo.change(ao_mudar_modelo, modelo, [modo, btn_seg, aviso_modo, canto])
+    modelo.change(atualizar_controlos, [modelo, modo], [modo, btn_seg, aviso_modo, canto])
+    modo.change(atualizar_controlos, [modelo, modo], [modo, btn_seg, aviso_modo, canto])
     btn_limpar.click(
         lambda: (None, None, ESTADO_INICIAL, None),
         None,
         [imagem_saida, imagem_comparacao, resultados, canto],
     )
-    modo.change(lambda: None, None, canto)
 
 
 if __name__ == "__main__":

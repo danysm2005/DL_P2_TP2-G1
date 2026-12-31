@@ -163,8 +163,7 @@ O código de treino foi corrido no Google Colab (GPU T4), com os dados e os resu
 
 *† Prompts derivados da máscara real (oráculo): constituem um limite superior. \* Condição exploratória acrescentada após o protocolo.*
 
-**Nota sobre cenários realistas:** no Kvasir-SEG com **10% de *jitter*** na caixa, apenas o SAM 2 afinado mantém vantagem significativa sobre a U-Net (`0.9285`; Δ = `+0.0290 [+0.0135; +0.0446]`), enquanto o SAM 1 afinado (`0.9109`; Δ = `+0.0113 [−0.0056; +0.0283]`) não difere significativamente. Com **20% de *jitter*** (`0.8839` e `0.8680`) ou **pontos aleatórios** (`0.8332` e `0.7855`), ambos descem abaixo da U-Net (`0.8995`). O *pipeline* automático iguala a U-Net no Kvasir-SEG e reduz o HD95 nos dois conjuntos, mas herda os falsos negativos e erros de localização da U-Net no CVC-ClinicDB (`2.23%` de caixas vazias). Todos os resultados detalhados encontram-se em `paper/resultados.csv`, `paper/tabelas/resultados_finais_relatorio/` e na secção 12 do [`PROTOCOLO.md`](PROTOCOLO.md).
-
+**Nota sobre cenários realistas:** no Kvasir-SEG com **10% de *jitter*** na caixa, apenas o SAM 2 afinado mantém vantagem significativa sobre a U-Net (`0.9285`; Δ = `+0.0290 [+0.0138; +0.0463]`), enquanto o SAM 1 afinado (`0.9109`; Δ = `+0.0113 [−0.0059; +0.0297]`) não difere significativamente. Com **20% de *jitter*** (`0.8839` e `0.8680`) ou **pontos aleatórios** (`0.8332` e `0.7855`), ambos descem abaixo da U-Net (`0.8995`). O *pipeline* automático iguala a U-Net no Kvasir-SEG e reduz o HD95 nos dois conjuntos, mas herda os falsos negativos e erros de localização da U-Net no CVC-ClinicDB (`2.23%` de caixas vazias). Todos os resultados detalhados encontram-se em `paper/resultados.csv`, `paper/tabelas/resultados_finais_relatorio/` e na secção 12 do [`PROTOCOLO.md`](PROTOCOLO.md).
 ## 7. Papéis no grupo
 
 | Papel | Responsável por | Elemento |

@@ -157,6 +157,7 @@ LEGENDA_COMP = """
   <span class="leg-item"><span class="cor-box" style="background:#ef4444"></span>Excesso (só Prevista)</span>
   <span class="leg-item"><span class="cor-box" style="background:#ffffff;border:1px solid #94a3b8"></span>Contorno real</span>
   <span class="leg-item"><span class="cor-box" style="background:#38bdf8"></span>Caixa auto (U-Net)</span>
+  <span class="leg-item"><span class="cor-box" style="background:#fbbf24"></span>Caixa manual</span>
 </div>
 """
 
@@ -195,33 +196,93 @@ JS_DRAG_CAIXA = """
     return melhor;
   }
 
+  function parseObjPos(token, extra) {
+    if (!token) return extra * 0.5;
+    if (token === "left" || token === "top") return 0;
+    if (token === "right" || token === "bottom") return extra;
+    if (token === "center") return extra * 0.5;
+    if (token.endsWith("%")) return extra * (parseFloat(token) / 100);
+    if (token.endsWith("px")) return parseFloat(token);
+    return extra * 0.5;
+  }
+
   function geometriaImagem(img) {
     const rect = img.getBoundingClientRect();
     const nw = img.naturalWidth;
     const nh = img.naturalHeight;
     if (!rect.width || !rect.height || !nw || !nh) return null;
 
-    const imgRatio = nw / nh;
-    const boxRatio = rect.width / rect.height;
-    const fit = window.getComputedStyle(img).objectFit;
-    let drawW = rect.width, drawH = rect.height, offX = 0, offY = 0;
+    const cs = window.getComputedStyle(img);
+    const bl = parseFloat(cs.borderLeftWidth) || 0;
+    const br = parseFloat(cs.borderRightWidth) || 0;
+    const bt = parseFloat(cs.borderTopWidth) || 0;
+    const bb = parseFloat(cs.borderBottomWidth) || 0;
+    const pl = parseFloat(cs.paddingLeft) || 0;
+    const pr = parseFloat(cs.paddingRight) || 0;
+    const pt = parseFloat(cs.paddingTop) || 0;
+    const pb = parseFloat(cs.paddingBottom) || 0;
 
-    if (fit === "contain" || fit === "scale-down") {
+    const cw = Math.max(1, rect.width - bl - br - pl - pr);
+    const ch = Math.max(1, rect.height - bt - bb - pt - pb);
+    const cleft = rect.left + bl + pl;
+    const ctop = rect.top + bt + pt;
+
+    const imgRatio = nw / nh;
+    const boxRatio = cw / ch;
+    const fit = cs.objectFit || "fill";
+
+    let drawW = cw, drawH = ch;
+    if (fit === "contain") {
       if (imgRatio > boxRatio) {
-        drawW = rect.width;
-        drawH = rect.width / imgRatio;
-        offY = (rect.height - drawH) / 2;
+        drawW = cw;
+        drawH = cw / imgRatio;
       } else {
-        drawH = rect.height;
-        drawW = rect.height * imgRatio;
-        offX = (rect.width - drawW) / 2;
+        drawH = ch;
+        drawW = ch * imgRatio;
+      }
+    } else if (fit === "scale-down") {
+      // scale-down nunca amplia acima de naturalWidth x naturalHeight
+      const containW = imgRatio > boxRatio ? cw : ch * imgRatio;
+      const containH = imgRatio > boxRatio ? cw / imgRatio : ch;
+      if (nw <= containW && nh <= containH) {
+        drawW = nw;
+        drawH = nh;
+      } else {
+        drawW = containW;
+        drawH = containH;
+      }
+    } else if (fit === "none") {
+      drawW = nw;
+      drawH = nh;
+    } else if (fit === "cover") {
+      if (imgRatio > boxRatio) {
+        drawH = ch;
+        drawW = ch * imgRatio;
+      } else {
+        drawW = cw;
+        drawH = cw / imgRatio;
       }
     }
+
+    const posParts = (cs.objectPosition || "50% 50%").trim().split(/\s+/);
+    const offX = parseObjPos(posParts[0], cw - drawW);
+    const offY = parseObjPos(posParts[1] || "50%", ch - drawH);
+
+    // Área visível efetiva (no caso de cover/none pode ser recortada pela content-box)
+    const visLeft = Math.max(cleft, cleft + offX);
+    const visTop = Math.max(ctop, ctop + offY);
+    const visRight = Math.min(cleft + cw, cleft + offX + drawW);
+    const visBottom = Math.min(ctop + ch, ctop + offY + drawH);
+
     return {
-      left: rect.left + offX,
-      top: rect.top + offY,
+      left: cleft + offX,
+      top: ctop + offY,
       width: drawW,
       height: drawH,
+      visLeft,
+      visTop,
+      visRight,
+      visBottom,
       nw,
       nh,
     };
@@ -234,9 +295,9 @@ JS_DRAG_CAIXA = """
     "display:none",
     "pointer-events:none",
     "z-index:99999",
-    "border:2px solid #0d9488",
-    "background:rgba(13,148,136,0.18)",
-    "box-shadow:0 0 0 1px rgba(255,255,255,0.9)",
+    "border:2px solid #fbbf24",
+    "background:rgba(251,191,36,0.16)",
+    "box-shadow:0 0 0 1px rgba(15,23,42,0.85)",
     "box-sizing:border-box",
   ].join(";");
 
@@ -270,10 +331,10 @@ JS_DRAG_CAIXA = """
     return Math.max(lo, Math.min(v, hi));
   }
 
-  function paraPixel(cx, cy, g) {
-    const px = Math.round(((cx - g.left) / g.width) * (g.nw - 1));
-    const py = Math.round(((cy - g.top) / g.height) * (g.nh - 1));
-    return [clamp(px, 0, g.nw - 1), clamp(py, 0, g.nh - 1)];
+  function paraNormalizado(cx, cy, g) {
+    const fx = clamp((cx - g.left) / g.width, 0, 1);
+    const fy = clamp((cy - g.top) / g.height, 0, 1);
+    return [fx, fy];
   }
 
   function emContainerEntrada(e) {
@@ -307,51 +368,56 @@ JS_DRAG_CAIXA = """
     if (!g) return;
 
     if (
-      e.clientX < g.left || e.clientX > g.left + g.width ||
-      e.clientY < g.top  || e.clientY > g.top + g.height
+      e.clientX < g.visLeft || e.clientX > g.visRight ||
+      e.clientY < g.visTop  || e.clientY > g.visBottom
     ) {
       return;
     }
 
+    const [sfx, sfy] = paraNormalizado(e.clientX, e.clientY, g);
     arrasto = {
       pointerId: e.pointerId,
+      img,
       startX: e.clientX,
       startY: e.clientY,
-      curX: e.clientX,
-      curY: e.clientY,
-      geom: g,
+      startFx: sfx,
+      startFy: sfy,
       moveu: false,
     };
   }, true);
 
   window.addEventListener("pointermove", (e) => {
     if (!arrasto || e.pointerId !== arrasto.pointerId) return;
-    const g = arrasto.geom;
-    const cx = clamp(e.clientX, g.left, g.left + g.width);
-    const cy = clamp(e.clientY, g.top, g.top + g.height);
-    arrasto.curX = cx;
-    arrasto.curY = cy;
+    const g = geometriaImagem(arrasto.img);
+    if (!g) return;
 
-    if (!arrasto.moveu && Math.hypot(cx - arrasto.startX, cy - arrasto.startY) >= 5) {
+    const sx = g.left + arrasto.startFx * g.width;
+    const sy = g.top + arrasto.startFy * g.height;
+    const cx = clamp(e.clientX, g.visLeft, g.visRight);
+    const cy = clamp(e.clientY, g.visTop, g.visBottom);
+
+    if (!arrasto.moveu && Math.hypot(cx - sx, cy - sy) >= 5) {
       arrasto.moveu = true;
       document.body.style.userSelect = "none";
     }
     if (!arrasto.moveu) return;
 
     e.preventDefault();
-    const x0 = Math.min(arrasto.startX, cx);
-    const y0 = Math.min(arrasto.startY, cy);
-    const w = Math.abs(cx - arrasto.startX);
-    const h = Math.abs(cy - arrasto.startY);
+    const x0 = Math.min(sx, cx);
+    const y0 = Math.min(sy, cy);
+    const w = Math.abs(cx - sx);
+    const h = Math.abs(cy - sy);
     boxEl.style.left = x0 + "px";
     boxEl.style.top = y0 + "px";
     boxEl.style.width = w + "px";
     boxEl.style.height = h + "px";
     boxEl.style.display = "block";
 
-    const [px0, py0] = paraPixel(x0, y0, g);
-    const [px1, py1] = paraPixel(x0 + w, y0 + h, g);
-    badgeEl.textContent = `${Math.abs(px1 - px0)}×${Math.abs(py1 - py0)} px`;
+    const [fx0, fy0] = paraNormalizado(x0, y0, g);
+    const [fx1, fy1] = paraNormalizado(x0 + w, y0 + h, g);
+    const pw = Math.round(Math.abs(fx1 - fx0) * (g.nw - 1));
+    const ph = Math.round(Math.abs(fy1 - fy0) * (g.nh - 1));
+    badgeEl.textContent = `${pw}×${ph} px`;
   }, { capture: true, passive: false });
 
   window.addEventListener("pointerup", (e) => {
@@ -361,18 +427,20 @@ JS_DRAG_CAIXA = """
 
     if (!a.moveu) return;  // clique simples -> deixa passar para modo 2 cliques
 
-    suprimirClickAte = Date.now() + 500;
-    const g = a.geom;
-    const cx = clamp(e.clientX, g.left, g.left + g.width);
-    const cy = clamp(e.clientY, g.top, g.top + g.height);
-    const [p0x, p0y] = paraPixel(a.startX, a.startY, g);
-    const [p1x, p1y] = paraPixel(cx, cy, g);
-    const x0 = Math.min(p0x, p1x), x1 = Math.max(p0x, p1x);
-    const y0 = Math.min(p0y, p1y), y1 = Math.max(p0y, p1y);
+    suprimirClickAte = Date.now() + 600;
+    const g = geometriaImagem(a.img);
+    if (!g) return;
 
-    if ((x1 - x0) < 2 || (y1 - y0) < 2) return;
+    const cx = clamp(e.clientX, g.visLeft, g.visRight);
+    const cy = clamp(e.clientY, g.visTop, g.visBottom);
+    const [efx, efy] = paraNormalizado(cx, cy, g);
+    const fx0 = Math.min(a.startFx, efx), fx1 = Math.max(a.startFx, efx);
+    const fy0 = Math.min(a.startFy, efy), fy1 = Math.max(a.startFy, efy);
 
-    window.__p2_ultima_caixa = `${x0},${y0},${x1},${y1}`;
+    if ((fx1 - fx0) * g.nw < 2 || (fy1 - fy0) * g.nh < 2) return;
+
+    // Envia coordenadas normalizadas [0, 1] + nonce para garantir atualização mesmo em caixas repetidas
+    window.__p2_ultima_caixa = `norm:${fx0.toFixed(6)},${fy0.toFixed(6)},${fx1.toFixed(6)},${fy1.toFixed(6)}:${Date.now()}`;
     const root = getRoot();
     const host = root.getElementById("p2-drag-btn");
     const triggerBtn = host ? (host.tagName === "BUTTON" ? host : host.querySelector("button")) : null;
@@ -384,13 +452,18 @@ JS_DRAG_CAIXA = """
     if (e.key === "Escape" && arrasto) cancelarArrasto();
   }, true);
 
-  document.addEventListener("click", (e) => {
+  function suprimirClique(e) {
     if (Date.now() < suprimirClickAte && emContainerEntrada(e)) {
       e.stopImmediatePropagation();
       e.preventDefault();
       suprimirClickAte = 0;
     }
-  }, true);
+  }
+  document.addEventListener("click", suprimirClique, true);
+  const root = getRoot();
+  if (root && root !== document) {
+    root.addEventListener("click", suprimirClique, true);
+  }
 }
 """
 
@@ -688,6 +761,13 @@ def resultado(img, prompt, modelo, gt=None):
                 '<div class="info-auto">🤖 <b>Pipeline automático (U-Net → Caixa → SAM 2 FT):</b> '
                 'a U-Net não detetou pólipo nesta imagem, não tendo sido enviada caixa ao SAM 2 afinado.</div>'
             )
+    elif "caixa" in prompt:
+        x0, y0, x1, y1 = [int(round(v)) for v in prompt["caixa"]]
+        info_auto_html = (
+            f'<div class="info-auto">📦 <b>Caixa aplicada ({modelo}):</b> '
+            f'<code>({x0}, {y0})–({x1}, {y1})</code> ({x1 - x0}×{y1 - y0} px) — '
+            f'desenhada a <b>amarelo</b> na imagem prevista para conferência.</div>'
+        )
 
     # Métricas DESTA imagem (quando existe máscara real)
     g, aviso_gt = preparar_gt(gt, mask.shape)
@@ -748,7 +828,9 @@ def resultado(img, prompt, modelo, gt=None):
 
     img_prev = sobrepor(img, mask)
     if caixa_auto is not None:
-        img_prev = desenhar_caixa(img_prev, caixa_auto)
+        img_prev = desenhar_caixa(img_prev, caixa_auto, cor=(56, 189, 248))
+    elif "caixa" in prompt:
+        img_prev = desenhar_caixa(img_prev, prompt["caixa"], cor=(251, 191, 36))
     img_comp = sobrepor_comparacao(img, mask, g)
     return img_prev, img_comp, html
 
@@ -782,13 +864,22 @@ def ao_arrastar_caixa(caixa_str, imagem, modelo, modo, gt):
         return gr.update(), gr.update(), dica(modelo, modo), None
     if not caixa_str or not isinstance(caixa_str, str):
         return gr.update(), gr.update(), gr.update(), None
-    try:
-        x0, y0, x1, y1 = [int(round(float(v))) for v in caixa_str.split(",")]
-    except Exception:
-        return gr.update(), gr.update(), gr.update(), None
 
     img = imagem[..., :3]
     h, w = img.shape[:2]
+    try:
+        if caixa_str.startswith("norm:"):
+            coords = caixa_str.split(":")[1]
+            fx0, fy0, fx1, fy1 = [float(v) for v in coords.split(",")]
+            x0 = int(round(fx0 * (w - 1)))
+            y0 = int(round(fy0 * (h - 1)))
+            x1 = int(round(fx1 * (w - 1)))
+            y1 = int(round(fy1 * (h - 1)))
+        else:
+            x0, y0, x1, y1 = [int(round(float(v))) for v in caixa_str.split(",")]
+    except Exception:
+        return gr.update(), gr.update(), gr.update(), None
+
     x0, x1 = max(0, min(x0, w - 1)), max(0, min(x1, w - 1))
     y0, y1 = max(0, min(y0, h - 1)), max(0, min(y1, h - 1))
     if x0 > x1:

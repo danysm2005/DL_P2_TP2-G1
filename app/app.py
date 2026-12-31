@@ -623,7 +623,7 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             with gr.Row(equal_height=True):
                 mascara_real = gr.Image(
                     value=GT_INICIAL,
-                    label="Máscara real / Ground Truth (opcional em novas imagens)",
+                    label="Máscara real",
                     type="numpy",
                     sources=["upload"],
                     interactive=True,

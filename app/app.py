@@ -123,6 +123,20 @@ details.ref-box { margin-top: 8px; border: 1px solid var(--border-color-primary)
   border-radius: 10px; padding: 7px 10px; background: var(--block-background-fill); }
 details.ref-box summary { cursor: pointer; font-size: .78rem; font-weight: 600; opacity: .85; }
 details.ref-box[open] summary { margin-bottom: 8px; }
+
+.p2-hidden {
+  position: fixed !important; left: -9999px !important; top: -9999px !important;
+  width: 1px !important; height: 1px !important; opacity: 0 !important;
+  pointer-events: none !important; overflow: hidden !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important;
+}
+
+.gradio-container:has([data-p2-drag="1"]) #p2-img-entrada img {
+  cursor: crosshair !important;
+  user-select: none !important;
+  -webkit-user-drag: none !important;
+  touch-action: none !important;
+}
 """
 
 HERO = """
@@ -151,6 +165,235 @@ RODAPE = ('<div class="rodape">Dados: Kvasir-SEG, Jha et al. (2020), uso em inve
 
 ESTADO_INICIAL = '<div class="vazio">Os resultados aparecem aqui depois de segmentar.<br>Passe o rato sobre qualquer métrica para ler a explicação clínica.</div>'
 
+JS_DRAG_CAIXA = """
+() => {
+  if (window.__p2DragInstalado) return;
+  window.__p2DragInstalado = true;
+
+  function getRoot() {
+    const app = document.querySelector("gradio-app");
+    return (app && app.shadowRoot) ? app.shadowRoot : document;
+  }
+
+  function modoCaixaAtivo() {
+    const el = getRoot().querySelector("[data-p2-drag]");
+    return !!el && el.getAttribute("data-p2-drag") === "1";
+  }
+
+  function acharImagem(container) {
+    const imgs = container.querySelectorAll("img");
+    let melhor = null, maiorArea = 0;
+    for (const img of imgs) {
+      if (!img.naturalWidth || !img.naturalHeight) continue;
+      const r = img.getBoundingClientRect();
+      const area = r.width * r.height;
+      if (r.width > 40 && r.height > 40 && area > maiorArea) {
+        maiorArea = area;
+        melhor = img;
+      }
+    }
+    return melhor;
+  }
+
+  function geometriaImagem(img) {
+    const rect = img.getBoundingClientRect();
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (!rect.width || !rect.height || !nw || !nh) return null;
+
+    const imgRatio = nw / nh;
+    const boxRatio = rect.width / rect.height;
+    const fit = window.getComputedStyle(img).objectFit;
+    let drawW = rect.width, drawH = rect.height, offX = 0, offY = 0;
+
+    if (fit === "contain" || fit === "scale-down") {
+      if (imgRatio > boxRatio) {
+        drawW = rect.width;
+        drawH = rect.width / imgRatio;
+        offY = (rect.height - drawH) / 2;
+      } else {
+        drawH = rect.height;
+        drawW = rect.height * imgRatio;
+        offX = (rect.width - drawW) / 2;
+      }
+    }
+    return {
+      left: rect.left + offX,
+      top: rect.top + offY,
+      width: drawW,
+      height: drawH,
+      nw,
+      nh,
+    };
+  }
+
+  // Retângulo visual flutuante durante o arrasto
+  const boxEl = document.createElement("div");
+  boxEl.style.cssText = [
+    "position:fixed",
+    "display:none",
+    "pointer-events:none",
+    "z-index:99999",
+    "border:2px solid #0d9488",
+    "background:rgba(13,148,136,0.18)",
+    "box-shadow:0 0 0 1px rgba(255,255,255,0.9)",
+    "box-sizing:border-box",
+  ].join(";");
+
+  const badgeEl = document.createElement("div");
+  badgeEl.style.cssText = [
+    "position:absolute",
+    "top:-22px",
+    "left:0",
+    "background:#0f172a",
+    "color:#f8fafc",
+    "font-size:11px",
+    "font-family:system-ui,sans-serif",
+    "padding:1px 6px",
+    "border-radius:4px",
+    "white-space:nowrap",
+    "pointer-events:none",
+  ].join(";");
+  boxEl.appendChild(badgeEl);
+  document.body.appendChild(boxEl);
+
+  let arrasto = null;
+  let suprimirClickAte = 0;
+
+  function cancelarArrasto() {
+    arrasto = null;
+    boxEl.style.display = "none";
+    document.body.style.userSelect = "";
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(v, hi));
+  }
+
+  function paraPixel(cx, cy, g) {
+    const px = Math.round(((cx - g.left) / g.width) * (g.nw - 1));
+    const py = Math.round(((cy - g.top) / g.height) * (g.nh - 1));
+    return [clamp(px, 0, g.nw - 1), clamp(py, 0, g.nh - 1)];
+  }
+
+  function emContainerEntrada(e) {
+    const path = e.composedPath ? e.composedPath() : [e.target];
+    return path.find((el) => el && el.id === "p2-img-entrada") || null;
+  }
+
+  document.addEventListener("dragstart", (e) => {
+    if (modoCaixaAtivo() && emContainerEntrada(e)) {
+      e.preventDefault();
+    }
+  }, true);
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!modoCaixaAtivo()) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
+    const container = emContainerEntrada(e);
+    if (!container) return;
+
+    const target = e.target;
+    if (target && target.closest) {
+      if (target.closest(".icon-buttons, .icon-button-wrapper, [data-testid='block-label'], label")) return;
+      const btn = target.closest("button");
+      if (btn && !btn.querySelector("img")) return;
+    }
+
+    const img = acharImagem(container);
+    if (!img) return;
+    const g = geometriaImagem(img);
+    if (!g) return;
+
+    if (
+      e.clientX < g.left || e.clientX > g.left + g.width ||
+      e.clientY < g.top  || e.clientY > g.top + g.height
+    ) {
+      return;
+    }
+
+    arrasto = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      curX: e.clientX,
+      curY: e.clientY,
+      geom: g,
+      moveu: false,
+    };
+  }, true);
+
+  window.addEventListener("pointermove", (e) => {
+    if (!arrasto || e.pointerId !== arrasto.pointerId) return;
+    const g = arrasto.geom;
+    const cx = clamp(e.clientX, g.left, g.left + g.width);
+    const cy = clamp(e.clientY, g.top, g.top + g.height);
+    arrasto.curX = cx;
+    arrasto.curY = cy;
+
+    if (!arrasto.moveu && Math.hypot(cx - arrasto.startX, cy - arrasto.startY) >= 5) {
+      arrasto.moveu = true;
+      document.body.style.userSelect = "none";
+    }
+    if (!arrasto.moveu) return;
+
+    e.preventDefault();
+    const x0 = Math.min(arrasto.startX, cx);
+    const y0 = Math.min(arrasto.startY, cy);
+    const w = Math.abs(cx - arrasto.startX);
+    const h = Math.abs(cy - arrasto.startY);
+    boxEl.style.left = x0 + "px";
+    boxEl.style.top = y0 + "px";
+    boxEl.style.width = w + "px";
+    boxEl.style.height = h + "px";
+    boxEl.style.display = "block";
+
+    const [px0, py0] = paraPixel(x0, y0, g);
+    const [px1, py1] = paraPixel(x0 + w, y0 + h, g);
+    badgeEl.textContent = `${Math.abs(px1 - px0)}×${Math.abs(py1 - py0)} px`;
+  }, { capture: true, passive: false });
+
+  window.addEventListener("pointerup", (e) => {
+    if (!arrasto || e.pointerId !== arrasto.pointerId) return;
+    const a = arrasto;
+    cancelarArrasto();
+
+    if (!a.moveu) return;  // clique simples -> deixa passar para modo 2 cliques
+
+    suprimirClickAte = Date.now() + 500;
+    const g = a.geom;
+    const cx = clamp(e.clientX, g.left, g.left + g.width);
+    const cy = clamp(e.clientY, g.top, g.top + g.height);
+    const [p0x, p0y] = paraPixel(a.startX, a.startY, g);
+    const [p1x, p1y] = paraPixel(cx, cy, g);
+    const x0 = Math.min(p0x, p1x), x1 = Math.max(p0x, p1x);
+    const y0 = Math.min(p0y, p1y), y1 = Math.max(p0y, p1y);
+
+    if ((x1 - x0) < 2 || (y1 - y0) < 2) return;
+
+    window.__p2_ultima_caixa = `${x0},${y0},${x1},${y1}`;
+    const root = getRoot();
+    const host = root.getElementById("p2-drag-btn");
+    const triggerBtn = host ? (host.tagName === "BUTTON" ? host : host.querySelector("button")) : null;
+    if (triggerBtn) triggerBtn.click();
+  }, true);
+
+  window.addEventListener("pointercancel", cancelarArrasto, true);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && arrasto) cancelarArrasto();
+  }, true);
+
+  document.addEventListener("click", (e) => {
+    if (Date.now() < suprimirClickAte && emContainerEntrada(e)) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      suprimirClickAte = 0;
+    }
+  }, true);
+}
+"""
+
 
 # --------------------------------------------------------------------------- #
 # Explicações (tooltips para clínicos)
@@ -163,7 +406,7 @@ TIPS = {
     "estab": (
         "Nos modelos Zero-Shot (SAM / SAM 2), mede a concordância (Dice médio) entre as "
         "3 máscaras candidatas geradas para o mesmo prompt. Abaixo de 0.80 surge o alerta "
-        "'Máscara instável' — tente clicar mais ao centro ou usar Caixa (2 cliques). "
+        "'Máscara instável' — tente clicar mais ao centro ou usar Caixa (arrastar). "
         "Nos modelos afinados e na U-Net existe apenas 1 máscara."
     ),
     "tempo": (
@@ -209,7 +452,7 @@ TIPS = {
 # Lógica e Métricas
 # --------------------------------------------------------------------------- #
 MODELO_PIPELINE_AUTO = "SAM 2 afinado"
-MODOS_MANUAIS = ["Ponto (1 clique)", "Caixa (2 cliques)"]
+MODOS_MANUAIS = ["Ponto (1 clique)", "Caixa (arrastar)"]
 MODO_AUTO = "Automático (U-Net → Caixa → SAM 2 FT)"
 MODOS_SAM2_FT = MODOS_MANUAIS + [MODO_AUTO]
 LIMIAR_ESTABILIDADE = 0.80
@@ -233,18 +476,23 @@ def e_modo_auto(modelo, modo):
     )
 
 
+def e_modo_caixa(modelo, modo):
+    return precisa_prompt(modelo) and isinstance(modo, str) and modo.startswith("Caixa")
+
+
 def dica(modelo, modo=None):
+    drag_flag = "1" if e_modo_caixa(modelo, modo) else "0"
     if not precisa_prompt(modelo):
-        return '<div class="dica">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste ou clique em <b>«📤 Carregar imagem»</b> e depois em <b>«Segmentar»</b>.</div>'
+        return f'<div class="dica" data-p2-drag="{drag_flag}">🤖 A U-Net é automática (não usa prompts): escolha uma imagem de teste ou clique em <b>«📤 Carregar imagem»</b> e depois em <b>«Segmentar»</b>.</div>'
     if e_modo_auto(modelo, modo):
         return (
-            '<div class="dica">🤖 <b>Pipeline automático (U-Net → Caixa → SAM 2 FT)</b>: '
+            f'<div class="dica" data-p2-drag="{drag_flag}">🤖 <b>Pipeline automático (U-Net → Caixa → SAM 2 FT)</b>: '
             'a U-Net deteta o pólipo e gera automaticamente a caixa envolvente para o SAM 2 afinado. '
             'Clique em <b>«Segmentar»</b> (não precisa de clicar na imagem).</div>'
         )
     if isinstance(modo, str) and modo.startswith("Ponto"):
-        return '<div class="dica">👆 Clique num ponto interior do pólipo na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
-    return '<div class="dica">👆 Clique nos dois cantos opostos de uma caixa à volta do pólipo na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
+        return f'<div class="dica" data-p2-drag="{drag_flag}">👆 Clique num ponto interior do pólipo na imagem à esquerda, ou use <b>«📤 Carregar imagem»</b> para abrir uma imagem externa.</div>'
+    return f'<div class="dica" data-p2-drag="{drag_flag}">🖱️ Clique e arraste sobre o pólipo na imagem à esquerda para desenhar a caixa (também pode marcar 2 cantos com cliques), ou use <b>«📤 Carregar imagem»</b>.</div>'
 
 
 def dice(a, b, eps=1e-7):
@@ -407,7 +655,7 @@ def resultado(img, prompt, modelo, gt=None):
         estado = badge_estado(
             "warn", "🔴 U-Net não detetou pólipo",
             "Na etapa 1 do pipeline automático (U-Net → Caixa → SAM 2 FT), a U-Net não encontrou nenhuma região de pólipo acima do limiar, "
-            "pelo que não foi gerada caixa para o SAM 2 afinado. Tente usar Caixa (2 cliques) ou Ponto (1 clique) manualmente."
+            "pelo que não foi gerada caixa para o SAM 2 afinado. Tente usar Caixa (arrastar) ou Ponto (1 clique) manualmente."
         )
     elif px == 0:
         estado = badge_estado(
@@ -418,7 +666,7 @@ def resultado(img, prompt, modelo, gt=None):
         estado = badge_estado(
             "warn", "🟠 Máscara instável",
             "As 3 máscaras candidatas geradas pelo modelo Zero-Shot discordaram entre si (estabilidade < 0.80). "
-            "Tente clicar mais ao centro do pólipo ou use Caixa (2 cliques) para reduzir a ambiguidade."
+            "Tente clicar mais ao centro do pólipo ou use Caixa (arrastar) para reduzir a ambiguidade."
         )
     else:
         estado = badge_estado(
@@ -527,6 +775,33 @@ def ao_clicar(imagem, modo, modelo, canto, gt, evt: gr.SelectData):
     return out_prev, out_comp, html, None
 
 
+def ao_arrastar_caixa(caixa_str, imagem, modelo, modo, gt):
+    if imagem is None:
+        return None, None, msg("⬆️ Escolha uma imagem de teste ou clique em «📤 Carregar imagem» primeiro."), None
+    if not e_modo_caixa(modelo, modo):
+        return gr.update(), gr.update(), dica(modelo, modo), None
+    if not caixa_str or not isinstance(caixa_str, str):
+        return gr.update(), gr.update(), gr.update(), None
+    try:
+        x0, y0, x1, y1 = [int(round(float(v))) for v in caixa_str.split(",")]
+    except Exception:
+        return gr.update(), gr.update(), gr.update(), None
+
+    img = imagem[..., :3]
+    h, w = img.shape[:2]
+    x0, x1 = max(0, min(x0, w - 1)), max(0, min(x1, w - 1))
+    y0, y1 = max(0, min(y0, h - 1)), max(0, min(y1, h - 1))
+    if x0 > x1:
+        x0, x1 = x1, x0
+    if y0 > y1:
+        y0, y1 = y1, y0
+    if (x1 - x0) < 2 or (y1 - y0) < 2:
+        return gr.update(), gr.update(), msg("Caixa demasiado pequena — clique e arraste sobre o pólipo."), None
+
+    out_prev, out_comp, html = resultado(img, {"caixa": (x0, y0, x1, y1)}, modelo, gt)
+    return out_prev, out_comp, html, None
+
+
 def sem_prompt(imagem, modelo, gt):
     if imagem is None:
         return None, None, msg("⬆️ Escolha uma imagem de teste ou clique em «📤 Carregar imagem» primeiro.")
@@ -569,6 +844,7 @@ IMG_INICIAL, GT_INICIAL = carregar_imagem_teste(PRIMEIRA) if PRIMEIRA else (None
 with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRADIO6 else ESTILO)) as demo:
     gr.HTML(HERO)
     canto = gr.State(None)
+    caixa_state = gr.State("")
 
     # Barra superior de controlos numa única linha
     with gr.Row(equal_height=True):
@@ -605,11 +881,12 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
     with gr.Row(equal_height=True):
         imagem_entrada = gr.Image(
             value=IMG_INICIAL,
-            label="Imagem de colonoscopia (clique para marcar o pólipo)",
+            label="Imagem de colonoscopia (clique ou arraste para marcar o pólipo)",
             type="numpy",
             sources=["upload"],
             interactive=True,
             height=320,
+            elem_id="p2-img-entrada",
         )
         imagem_saida = gr.Image(
             label="Imagem com máscara prevista",
@@ -623,7 +900,7 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             with gr.Row(equal_height=True):
                 mascara_real = gr.Image(
                     value=GT_INICIAL,
-                    label="Máscara real",
+                    label="Máscara real / Ground Truth (opcional em novas imagens)",
                     type="numpy",
                     sources=["upload"],
                     interactive=True,
@@ -640,6 +917,11 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
             resultados = gr.HTML(ESTADO_INICIAL)
 
     gr.HTML(RODAPE)
+
+    # Ponte invisível para receber a caixa desenhada por clique e arrasto (JS -> Python)
+    with gr.Row(elem_classes=["p2-hidden"]):
+        caixa_dummy = gr.Textbox(value="", container=False, elem_id="p2-drag-input")
+        btn_caixa = gr.Button("aplicar_caixa", elem_id="p2-drag-btn")
 
     seletor_teste.input(
         ao_selecionar_teste,
@@ -696,6 +978,17 @@ with gr.Blocks(title="Segmentação de Pólipos", fill_width=True, **({} if GRAD
         None,
         [imagem_saida, imagem_comparacao, resultados, canto],
     )
+    btn_caixa.click(
+        fn=lambda box_str, _m: box_str,
+        inputs=[caixa_dummy, modelo],
+        outputs=[caixa_state],
+        js="(b, m) => [window.__p2_ultima_caixa || b || '', m]",
+    ).then(
+        ao_arrastar_caixa,
+        [caixa_state, imagem_entrada, modelo, modo, mascara_real],
+        [imagem_saida, imagem_comparacao, resultados, canto],
+    )
+    demo.load(fn=None, inputs=None, outputs=None, js=JS_DRAG_CAIXA)
 
 
 if __name__ == "__main__":

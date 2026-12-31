@@ -428,7 +428,11 @@ def _eh_ckpt_afinado(p, raiz=None):
 def _escolher_seed_unet():
     """Seed com melhor mDice de VALIDAÇÃO (nunca o teste). UNET_SEED=2 força uma."""
     if os.environ.get("UNET_SEED"):
-        return int(os.environ["UNET_SEED"])
+        s = int(os.environ["UNET_SEED"])
+        _estado["seed_unet"] = s
+        return s
+    if "seed_unet" in _estado:
+        return _estado["seed_unet"]
     melhor, seed = -1.0, None
     for s in (1, 2, 3):
         npz = _procurar_ficheiro(f"unet_val_seed{s}.npz")
@@ -438,12 +442,14 @@ def _escolher_seed_unet():
             print(f"[inferencia] U-Net seed {s}: mDice validação = {d:.4f}")
             if d > melhor:
                 melhor, seed = d, s
-    if seed is not None:
-        return seed
-    for s in (1, 2, 3):
-        if _procurar_ficheiro(f"unet_seed{s}_final.keras"):
-            return s
-    return 1
+    if seed is None:
+        for s in (1, 2, 3):
+            if _procurar_ficheiro(f"unet_seed{s}_final.keras"):
+                seed = s
+                break
+    seed = seed if seed is not None else 1
+    _estado["seed_unet"] = seed
+    return seed
 
 
 def _achar_sam_base():
@@ -495,7 +501,13 @@ def _achar_afinado(sam2, tipo):
         por_tipo = [p for p in cands if "ponto" in _rel_str(p) or "point" in _rel_str(p)]
 
     cands = por_tipo or cands
-    pref = [p for p in cands if "split1_seed1" in _rel_str(p)] or cands
+    seed_alvo = _escolher_seed_unet()
+    pref = (
+        [p for p in cands if f"split{seed_alvo}_seed{seed_alvo}" in _rel_str(p)]
+        or [p for p in cands if f"seed{seed_alvo}" in _rel_str(p)]
+        or [p for p in cands if "split1_seed1" in _rel_str(p)]
+        or cands
+    )
     return pref[0] if pref else None
 
 
@@ -884,9 +896,56 @@ def _linha_casa(txt, modelo, prompt):
     return (ponto and not caixa) if prompt == "ponto" else (caixa or not ponto)
 
 
+def _ler_metricas_pipeline_auto():
+    """Lê (mDice, mIoU, erro_rel_area_pct) do pipeline automático (Kvasir-SEG) do CSV oficial."""
+    garantir_release()
+    if "auto_metricas" not in _estado:
+        cands = [
+            _RAIZ_PROJETO / "paper" / "tabelas" / "resultados_finais_relatorio" / "tabela_pipeline_automatico_unet_sam2.csv",
+            BASE / "resultados_finais_relatorio" / "tabela_pipeline_automatico_unet_sam2.csv",
+            BASE / "tabela_pipeline_automatico_unet_sam2.csv",
+        ]
+        achado = _procurar_ficheiro("tabela_pipeline_automatico_unet_sam2.csv")
+        if achado and achado not in cands:
+            cands.append(achado)
+
+        res = (None, None, None)
+        for p in cands:
+            if p.exists():
+                try:
+                    import pandas as pd
+                    df = pd.read_csv(p, sep=None, engine="python")
+                    col_ds = next((c for c in df.columns if "dataset" in str(c).lower()), df.columns[0])
+                    sel = df[df[col_ds].astype(str).str.lower().str.contains("kvasir")]
+                    if sel.empty:
+                        sel = df.head(1)
+                    cd = next(
+                        (c for c in df.columns
+                         if "pipeline" in str(c).lower() and "dice" in str(c).lower()
+                         and not re.search(r"ic\s*95|ci\s*95|delta|Δ", str(c).lower())),
+                        None,
+                    )
+                    ci = next((c for c in df.columns if "iou" in str(c).lower()), None)
+                    ca = next((c for c in df.columns if "área" in str(c).lower() or "area" in str(c).lower()), None)
+                    if not sel.empty and cd is not None and ci is not None:
+                        md = float(_num(sel[cd]).mean())
+                        mi = float(_num(sel[ci]).mean())
+                        ea = float(_num(sel[ca]).mean()) if ca is not None else None
+                        res = (md, mi, ea)
+                        print(f"[inferencia] métricas do pipeline automático lidas de: {p}")
+                        break
+                except Exception as e:
+                    print(f"[inferencia] erro ao ler {p} ({type(e).__name__}: {e})")
+        _estado["auto_metricas"] = res
+    return _estado["auto_metricas"]
+
+
 def metricas_modelo(modelo, prompt=None):
     """Devolve (mDice, mIoU, erro_rel_area_pct) no conjunto de teste."""
     try:
+        if modelo == "SAM 2 afinado" and isinstance(prompt, dict) and prompt.get("auto"):
+            return _ler_metricas_pipeline_auto()
+
         df = _ler_ranking()
         if df is not None:
             tp = "ponto" if (prompt and "ponto" in prompt) else "caixa"

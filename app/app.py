@@ -458,8 +458,8 @@ def resultado(img, prompt, modelo, gt=None):
     # Referência global do modelo no conjunto de teste (recolhida por omissão)
     md, mi, ma = metricas_modelo(modelo, prompt)
     if auto_cascata:
-        sub_mod = "ref. caixa oráculo" if md is not None else "não encontrado"
-        resumo_ref = "📊 Referência global (SAM 2 afinado com caixa oráculo — pipeline automático não avaliado na tabela)"
+        sub_mod = "média no teste (Kvasir)" if md is not None else "não encontrado"
+        resumo_ref = "📊 Desempenho global do pipeline automático no Kvasir-SEG (mDice, mIoU, Erro Área)"
     else:
         sub_mod = "média no teste" if md is not None else "não encontrado"
         resumo_ref = "📊 Desempenho global deste modelo no conjunto de teste (mDice, mIoU, Erro Área)"
